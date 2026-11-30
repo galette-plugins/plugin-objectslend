@@ -40,8 +40,8 @@ Gotovo; dodatak ObjectsLend je instaliran :)
 
 ## Uporaba dodatka
 
-Nakon instalacije u Galetteovu izborniku pojavljuje se odjeljak `Posudba
-predmeta`.
+Nakon instalacije u Galetteovu izborniku pojavljuje se odjeljak
+`Posudba predmeta`.
 
 Pri instalaciji se dodaju zadani statusi. Ako vam ne odgovaraju, možete
 definirati vlastite.

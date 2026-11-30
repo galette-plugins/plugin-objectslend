@@ -40,8 +40,8 @@ Y esto está terminado; se ha instalado el complemento ObjectsLend :)
 
 ## Plugin usage
 
-Una vez que el complemento ha sido instalado, se añadirá un grupo `Préstamo de
-objeto` al menú de Galette.
+Una vez que el complemento ha sido instalado, se añadirá un grupo
+`Préstamo de objeto` al menú de Galette.
 
 Con la instalación se proporcionan los estados por defecto, pero puede que no
 encajen con tus necesidades, así que por supuesto puedes definir los tuyos
