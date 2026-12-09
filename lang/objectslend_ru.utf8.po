@@ -461,22 +461,16 @@ msgid "Id"
 msgstr "Id"
 
 #: ../lib/GaletteObjectsLend/LendService.php:165
-#, fuzzy
-#| msgid "Is object in stock or borrowed"
 msgid "This object cannot be borrowed."
-msgstr "Есть ли предмет на складе или взят в аренду"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:213
-#, fuzzy
-#| msgid "%object has been returned :)"
 msgid "This object cannot be returned."
-msgstr "%object был возвращен :)"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:242
-#, fuzzy
-#| msgid "You do not have rights to return objects!"
 msgid "You do not have rights to change objects status!"
-msgstr "У вас нет прав на возврат предметов!"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:251
 msgid "This status cannot be set."
@@ -493,10 +487,8 @@ msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:439
 #: ../lib/GaletteObjectsLend/LendService.php:451
-#, fuzzy
-#| msgid "An error occurred while storing the category."
 msgid "An error occurred while storing the contribution."
-msgstr "При сохранении категории произошла ошибка."
+msgstr ""
 
 #: ../templates/default/status_edit.html.twig:20
 #: ../templates/default/take_object.html.twig:98
@@ -851,13 +843,12 @@ msgid "Stock"
 msgstr "Акции"
 
 #: ../templates/default/status_list.html.twig:41
-#, fuzzy, php-format
-#| msgid "New status"
+#, php-format
 msgid "%1$s status"
 msgid_plural "%1$s statuses"
-msgstr[0] "Новый статус"
-msgstr[1] "Новый статус"
-msgstr[2] "Новый статус"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 #: ../templates/default/status_list.html.twig:56
 msgid "Add a status"

@@ -277,10 +277,8 @@ msgid "Sample data could not be loaded."
 msgstr ""
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/StatusController.php:88
-#, fuzzy
-#| msgid "Please add at least one status \"object borrowed\"!"
 msgid "Please add at last one status \"in stock\"!"
-msgstr "Si us plau afegeix com a mínim un estat \"objecte prestat\"!"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/StatusController.php:94
 msgid "Please add at least one status \"object borrowed\"!"
@@ -374,10 +372,8 @@ msgid "Object has been saved"
 msgstr "L'objecte s'ha guardat"
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php:502
-#, fuzzy
-#| msgid "Category has been saved"
 msgid "Status has been updated"
-msgstr "La categoria ha sigut guardada"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php:531
 #: ../templates/default/objects_list.html.twig:260
@@ -402,10 +398,8 @@ msgstr ""
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php:634
 #: ../lib/GaletteObjectsLend/LendService.php:154
-#, fuzzy
-#| msgid "You do not have rights to take objects!"
 msgid "You do not have rights to borrow objects!"
-msgstr "No tens dret a emportar-te objectes!"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php:670
 #, php-format
@@ -414,10 +408,8 @@ msgstr "%objecte actualment no està disponible"
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php:696
 #: ../lib/GaletteObjectsLend/LendService.php:202
-#, fuzzy
-#| msgid "You do not have rights to take objects!"
 msgid "You do not have rights to return objects!"
-msgstr "No tens dret a emportar-te objectes!"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php:761
 #, php-format
@@ -469,16 +461,12 @@ msgid "This object cannot be borrowed."
 msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:213
-#, fuzzy
-#| msgid "%object has been returned :)"
 msgid "This object cannot be returned."
-msgstr "%object ha sigut tornat :)"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:242
-#, fuzzy
-#| msgid "You do not have rights to take objects!"
 msgid "You do not have rights to change objects status!"
-msgstr "No tens dret a emportar-te objectes!"
+msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:251
 msgid "This status cannot be set."
@@ -495,10 +483,8 @@ msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:439
 #: ../lib/GaletteObjectsLend/LendService.php:451
-#, fuzzy
-#| msgid "An error occurred while storing the category."
 msgid "An error occurred while storing the contribution."
-msgstr "Hi ha ocorregut un error mentre s'emmagatzemava la categoria."
+msgstr ""
 
 #: ../templates/default/status_edit.html.twig:20
 #: ../templates/default/take_object.html.twig:98
@@ -806,10 +792,8 @@ msgid "History of object"
 msgstr ""
 
 #: ../templates/default/history_modal.js.twig:32
-#, fuzzy
-#| msgid "An error occurred cloning object :("
 msgid "An error occurred loading history display :("
-msgstr "Hi ha ocorregut un error duplicant l'objecte :("
+msgstr ""
 
 #: ../templates/default/category_edit.html.twig:25
 msgid "Is active"
@@ -841,12 +825,11 @@ msgid "Stock"
 msgstr ""
 
 #: ../templates/default/status_list.html.twig:41
-#, fuzzy, php-format
-#| msgid "New status"
+#, php-format
 msgid "%1$s status"
 msgid_plural "%1$s statuses"
-msgstr[0] "Estat nou"
-msgstr[1] "Estat nou"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ../templates/default/status_list.html.twig:56
 msgid "Add a status"
@@ -1001,10 +984,8 @@ msgid "Borrow object"
 msgstr "Demanar prestat un objecte"
 
 #: ../templates/default/take_object.html.twig:168
-#, fuzzy
-#| msgid "New object"
 msgid "Return object"
-msgstr "Nou objecte"
+msgstr ""
 
 #~ msgid "Contribution type:"
 #~ msgstr "Tipus de contribució:"

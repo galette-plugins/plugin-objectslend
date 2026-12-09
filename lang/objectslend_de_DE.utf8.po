@@ -484,10 +484,8 @@ msgstr ""
 
 #: ../lib/GaletteObjectsLend/LendService.php:439
 #: ../lib/GaletteObjectsLend/LendService.php:451
-#, fuzzy
-#| msgid "An error occurred while storing the category."
 msgid "An error occurred while storing the contribution."
-msgstr "Beim Speichern der Kategorie ist ein Fehler aufgetreten."
+msgstr ""
 
 #: ../templates/default/status_edit.html.twig:20
 #: ../templates/default/take_object.html.twig:98
@@ -831,12 +829,11 @@ msgid "Stock"
 msgstr ""
 
 #: ../templates/default/status_list.html.twig:41
-#, fuzzy, php-format
-#| msgid "status"
+#, php-format
 msgid "%1$s status"
 msgid_plural "%1$s statuses"
-msgstr[0] "Status"
-msgstr[1] "Status"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ../templates/default/status_list.html.twig:56
 msgid "Add a status"

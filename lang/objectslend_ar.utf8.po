@@ -828,16 +828,15 @@ msgid "Stock"
 msgstr ""
 
 #: ../templates/default/status_list.html.twig:41
-#, fuzzy, php-format
-#| msgid "status"
+#, php-format
 msgid "%1$s status"
 msgid_plural "%1$s statuses"
-msgstr[0] "الحالة"
-msgstr[1] "الحالة"
-msgstr[2] "الحالة"
-msgstr[3] "الحالة"
-msgstr[4] "الحالة"
-msgstr[5] "الحالة"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
 
 #: ../templates/default/status_list.html.twig:56
 msgid "Add a status"
