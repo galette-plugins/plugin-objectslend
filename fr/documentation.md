@@ -19,7 +19,7 @@ Tout d'abord, téléchargez le plugin :
 * [Obtenir le dernier plugin ObjectsLend
   !](https://github.com/galette-plugins/plugin-objectslend/releases/latest)
 * [Obtenir la nightly du plugin ObjectysLend
-  !](https://github.com/galette-plugins/plugin-objectslend/releases/tag/nightly)
+  !](https://galette.eu/download/plugins/galette-plugin-objectslend-dev.tar.bz2)
 
 Extrayez l'archive téléchargée dans le dossier `plugins` de Galette. Par
 exemple, sous linux (en remplaçant `{url}` et `{version}` par les valeurs

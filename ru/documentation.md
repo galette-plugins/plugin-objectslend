@@ -19,7 +19,7 @@ description: Object lending and renting
 * [Get latest ObjectsLend
   plugin!](https://github.com/galette-plugins/plugin-objectslend/releases/latest)
 * [Get ObjectsLend plugin nightly
-  build!](https://github.com/galette-plugins/plugin-objectslend/releases/tag/nightly)
+  build!](https://galette.eu/download/plugins/galette-plugin-objectslend-dev.tar.bz2)
 
 Распакуйте скачанный архив в папку Galette `plugins`. Например, под linux
 (заменив `{url}` и `{version}` на правильные значения):

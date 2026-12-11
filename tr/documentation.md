@@ -19,7 +19,7 @@ Bu eklenti şunları sağlar:
 * [Get latest ObjectsLend
   plugin!](https://github.com/galette-plugins/plugin-objectslend/releases/latest)
 * [Get ObjectsLend plugin nightly
-  build!](https://github.com/galette-plugins/plugin-objectslend/releases/tag/nightly)
+  build!](https://galette.eu/download/plugins/galette-plugin-objectslend-dev.tar.bz2)
 
 İndirilen arşivi Galette `plugins` dizinine çıkarın. Örneğin, Linux altında
 (`{url}` ve `{version}` değerlerini doğru değerlerle değiştirerek):
