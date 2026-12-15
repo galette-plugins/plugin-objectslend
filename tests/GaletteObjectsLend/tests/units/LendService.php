@@ -146,7 +146,7 @@ class LendService extends GaletteTestCase
         $object->setRentPrice(2.5);
         $this->assertSame(2.5, $service->getAmount($object, 3));
 
-        $object->setPricePerDay(true);
+        $object->setPricePerDay(price_per_day: true);
         $this->assertSame(7.5, $service->getAmount($object, 3));
         $this->assertSame(2.5, $service->getAmount($object, 0));
     }

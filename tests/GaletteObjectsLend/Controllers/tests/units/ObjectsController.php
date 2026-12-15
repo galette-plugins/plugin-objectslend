@@ -45,6 +45,9 @@ class ObjectsController extends GaletteRoutingTestCase
             $this->orig_prefs[$name] = $this->preferences->getPluginValue($name);
         }
 
+        //installation scripts add example statuses
+        $this->zdb->execute($this->zdb->delete(LEND_PREFIX . LendStatus::TABLE));
+
         $status = new LendStatus($this->zdb);
         $status->setText('In stock');
         $status->setInStock(in_stock: true);
@@ -809,7 +812,7 @@ class ObjectsController extends GaletteRoutingTestCase
     {
         $this->setPrefs(member_rent: true, auto_contrib: true);
         $object = new LendObject($this->zdb, $this->object_id);
-        $object->setRentPrice(2.5)->setPricePerDay(true);
+        $object->setRentPrice(2.5)->setPricePerDay(price_per_day: true);
         $object->store();
         $this->getMemberOne();
 
