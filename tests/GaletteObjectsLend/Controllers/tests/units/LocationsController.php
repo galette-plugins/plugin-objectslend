@@ -29,6 +29,15 @@ class LocationsController extends GaletteRoutingTestCase
     protected bool $db_transactions = false;
 
     /**
+     * Start each test without locations, an upgrade may have created some
+     */
+    public function setUp(): void
+    {
+        parent::setUp();
+        $this->zdb->execute($this->zdb->delete(LEND_PREFIX . LendLocation::TABLE));
+    }
+
+    /**
      * Cleanup after each test method
      */
     public function tearDown(): void
