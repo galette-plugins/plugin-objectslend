@@ -280,6 +280,21 @@ class LendRent
     }
 
     /**
+     * Get number of rent days, from begin to expected return, both included
+     *
+     * One when there is no expected return date.
+     */
+    public function getDays(): int
+    {
+        if ($this->date_forecast === null) {
+            return 1;
+        }
+        $begin = new \DateTimeImmutable(substr($this->date_begin, 0, 10));
+        $end = new \DateTimeImmutable(substr($this->date_forecast, 0, 10));
+        return max(1, (int)$begin->diff($end)->format('%r%a') + 1);
+    }
+
+    /**
      * Get localized end date and time
      */
     public function getDateEnd(): string
