@@ -55,12 +55,6 @@ parameters:
 			path: lib/GaletteObjectsLend/Entity/LendRent.php
 
 		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\Entity\\LendStatus\:\:store\(\)" is 18, keep it under 15$#'
-			identifier: complexity.functionLike
-			count: 1
-			path: lib/GaletteObjectsLend/Entity/LendStatus.php
-
-		-
 			message: '#^Function preg_replace is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\preg_replace;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
 			identifier: theCodingMachineSafe.function
 			count: 1
@@ -127,12 +121,6 @@ parameters:
 			path: tests/GaletteObjectsLend/Controllers/tests/units/ObjectsController.php
 
 		-
-			message: '#^Function json_decode is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\json_decode;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
-			identifier: theCodingMachineSafe.function
-			count: 1
-			path: tests/GaletteObjectsLend/Controllers/tests/units/StatusController.php
-
-		-
 			message: '#^Class DateTime is unsafe to use\. Its methods can return FALSE instead of throwing an exception\. Please add ''use Safe\\DateTime;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
 			identifier: theCodingMachineSafe.class
 			count: 1
@@ -179,18 +167,6 @@ parameters:
 			identifier: phpunit.assertCount
 			count: 1
 			path: tests/GaletteObjectsLend/Repository/tests/units/Objects.php
-
-		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertInstanceOf\(\) with ''Laminas\\\\Db\\\\ResultSet\\\\ResultSet'' and Laminas\\Db\\ResultSet\\ResultSet will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: tests/GaletteObjectsLend/Repository/tests/units/Status.php
-
-		-
-			message: '#^You should use assertCount\(\$expectedCount, \$variable\) instead of assertSame\(\$expectedCount, \$variable\-\>count\(\)\)\.$#'
-			identifier: phpunit.assertCount
-			count: 1
-			path: tests/GaletteObjectsLend/Repository/tests/units/Status.php
 
 		-
 			message: '#^You should use assertCount\(\$expectedCount, \$variable\) instead of assertSame\(\$expectedCount, \$variable\-\>count\(\)\)\.$#'
