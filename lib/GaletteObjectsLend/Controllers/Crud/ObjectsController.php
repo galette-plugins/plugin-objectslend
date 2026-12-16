@@ -79,6 +79,30 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Session key of the chosen objects display
+     */
+    private function getDisplayKey(): string
+    {
+        return $this->getFiltersKey() . '_display';
+    }
+
+    /**
+     * Objects display: cards for members, a table for staff, unless they chose
+     *
+     * @return string One of 'cards' or 'table'
+     */
+    private function getDisplay(): string
+    {
+        $display = $this->session->{$this->getDisplayKey()} ?? null;
+        if ($display === 'cards' || $display === 'table') {
+            return $display;
+        }
+        return $this->accessControl->can('objectslend:edit') || $this->accessControl->can('objectslend:lend')
+            ? 'table'
+            : 'cards';
+    }
+
+    /**
      * Get filters from session
      */
     private function getFilters(): ObjectsList
@@ -205,6 +229,7 @@ class ObjectsController extends AbstractPluginController
                 'time' => time(),
                 'module_id' => $this->getModuleId(),
                 'categories' => $categories_list,
+                'display' => $this->getDisplay(),
                 'nb_overdue' => $this->accessControl->can('objectslend:lend') ? $objects->countOverdue() : 0
             ]
         );
@@ -267,30 +292,73 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Switch objects display between cards and a table
+     *
+     * @param Request  $request  PSR Request
+     * @param Response $response PSR Response
+     * @param string   $display  One of 'cards' or 'table'
+     */
+    #[Route(
+        name: 'objectslend_objects_display',
+        pattern: '/objects/display/{display:cards|table}'
+    )]
+    public function display(Request $request, Response $response, string $display): Response
+    {
+        $this->session->{$this->getDisplayKey()} = $display;
+
+        return $response
+            ->withStatus(302)
+            ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects'));
+    }
+
+    /**
+     * Object page: details, days taken, history and actions
+     *
      * @param Request  $request  PSR Request
      * @param Response $response PSR Response
      * @param int      $id       Object id
      */
     #[Route(
-        name: 'objectslend_show_object_lend',
-        pattern: '/object/show/{id:\d+}'
+        name: 'objectslend_object',
+        pattern: '/object/{id:\d+}'
     )]
     public function show(Request $request, Response $response, int $id): Response
     {
-        $object = new LendObject($this->zdb, $id);
+        $lendsprefs = new LendPreferences($this->preferences);
+        $service = $this->getLendService($lendsprefs);
+        $object = $service->getObject($id);
 
+        if ($object->getId() === null || (!$object->isActive() && !$this->accessControl->can('objectslend:edit'))) {
+            $this->flash->addMessage(
+                'error_detected',
+                _T("This object does not exist.", "objectslend")
+            );
+
+            return $response
+                ->withStatus(302)
+                ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects'));
+        }
+
+        $can_lend = $this->accessControl->can('objectslend:lend');
         $params = [
-            'page_title' => str_replace('%object', $object->getName(), _T('Rents list for %object', 'objectslend')),
+            'page_title' => $object->getName(),
             'object' => $object,
-            'rents' => (new Rents($this->zdb))->getForObject($id),
-            'time' => time(),
-            'ajax' => $this->isAjax($request)
+            'lendsprefs' => $lendsprefs->toArray(),
+            'olendsprefs' => $lendsprefs,
+            'module_id' => $this->getModuleId(),
+            'busy_periods' => $service->getBusyPeriods($object),
+            'can_take' => $service->canTake() && $service->isAvailable($object),
+            'can_reserve' => $service->canTake() && $service->isReservable($object),
+            'can_give_back' => $service->isLent($object) && $service->canGiveBack($object),
+            //who borrowed and reserved objects is for staff only
+            'can_lend' => $can_lend,
+            'rents' => $can_lend ? (new Rents($this->zdb))->getForObject($id) : []
         ];
 
         // display page
         $this->view->render(
             $response,
-            $this->getTemplate('list_lent_object'),
+            $this->getTemplate('object'),
             $params
         );
         return $response;
