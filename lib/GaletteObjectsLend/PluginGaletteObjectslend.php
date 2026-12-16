@@ -31,6 +31,7 @@ use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendCategory;
 use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\Repository\Objects;
+use GaletteObjectsLend\Repository\Rents;
 
 /**
  * Plugin Galette Objects Lend
@@ -134,6 +135,19 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
                     'args' => ['option' => 'availability', 'value' => Objects::AVAILABILITY_OVERDUE]
                 ]
             ];
+
+            //requests left once staff stopped accepting them still have to be answered
+            $nb_requests = (new Rents($this->zdb))->countRequests();
+            if ($nb_requests > 0 || (new LendPreferences($this->preferences))->isEnabled(LendPreferences::VALIDATE_REQUESTS)) {
+                $menus['galetteplugin_objectslends']['items'][] = [
+                    'label' => $nb_requests > 0
+                        ? sprintf(_T("Requests to accept (%1\$d)", "objectslend"), $nb_requests)
+                        : _T("Requests to accept", "objectslend"),
+                    'route' => [
+                        'name' => 'objectslend_requests'
+                    ]
+                ];
+            }
         }
 
         if ($this->accessControl->can('objectslend:configure')) {
