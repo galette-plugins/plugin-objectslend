@@ -17,6 +17,7 @@ use GaletteObjectsLend\Filters\CategoriesList;
 use GaletteObjectsLend\Filters\ObjectsList;
 use GaletteObjectsLend\Repository\Categories;
 use GaletteObjectsLend\Repository\Objects;
+use GaletteObjectsLend\Statistics;
 use GaletteObjectsLend\Repository\Rents;
 use GaletteObjectsLend\Entity\LendLocation;
 use GaletteObjectsLend\Entity\LendObject;
@@ -29,6 +30,7 @@ use Galette\Controllers\Crud\AbstractPluginController;
 use Galette\Entity\Adherent;
 use Galette\Entity\Contribution;
 use Galette\Repository\Members;
+use Galette\Util\QrCode;
 use Slim\Psr7\Request;
 use Slim\Psr7\Response;
 use Throwable;
@@ -237,6 +239,22 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Objects not returned on time, from their own menu entry
+     *
+     * @param Request  $request  PSR Request
+     * @param Response $response PSR Response
+     */
+    #[Route(
+        name: 'objectslend_objects_overdue',
+        pattern: '/objects/overdue'
+    )]
+    public function overdue(Request $request, Response $response): Response
+    {
+        //a route of its own, or the objects list menu entry would be highlighted as well
+        return $this->list(request: $request, response: $response, option: 'availability', value: Objects::AVAILABILITY_OVERDUE);
+    }
+
+    /**
      * Filtering
      *
      * @param Request  $request  PSR Request
@@ -343,6 +361,7 @@ class ObjectsController extends AbstractPluginController
         $can_lend = $this->accessControl->can('objectslend:lend');
         $calendar = $service->getCalendar($object, $this->i18n->getLongID(noutf: true));
         $month = $calendar->getFirstMonth($request->getQueryParams()['month'] ?? null);
+        $url = $this->getObjectUrl($object);
         $params = [
             'page_title' => $object->getName(),
             'object' => $object,
@@ -360,7 +379,22 @@ class ObjectsController extends AbstractPluginController
                 ? new LendRent($this->zdb, $object->getRentId())
                 : null,
             'can_notify' => $notifier->isEnabled(),
+            //how much the object is used, as on the statistics page
+            'statistics' => $can_lend
+                ? Statistics::load(
+                    zdb: $this->zdb,
+                    period: Statistics::LAST_MONTHS,
+                    locale: $this->i18n->getLongID(noutf: true),
+                    object: $id
+                )
+                : null,
             'busy_periods' => $service->getBusyPeriods($object),
+            //as on the object card in PDF, to open the page from a label on the object
+            'qrcode' => new QrCode(
+                data: $url,
+                label: $object->getName(),
+                url: $url
+            ),
             'calendar' => [
                 'months' => $calendar->getMonths($month),
                 'weekdays' => $calendar->getWeekDays(),
@@ -729,6 +763,17 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Absolute URL of an object page
+     *
+     * @param LendObject $object Object
+     */
+    private function getObjectUrl(LendObject $object): string
+    {
+        return $this->preferences->getURL()
+            . $this->routeparser->urlFor('objectslend_object', ['id' => (string)$object->getId()]);
+    }
+
+    /**
      * Objects lends lend page
      *
      * @param Request  $request  PSR Request
@@ -755,6 +800,8 @@ class ObjectsController extends AbstractPluginController
             'olendsprefs'   => $lendsprefs,
             'terms'         => $lendsprefs->getTerms(),
             'ajax'          => $this->isAjax($request),
+            //who borrowed the object is for staff only
+            'can_lend'      => $this->accessControl->can('objectslend:lend'),
             'takeorgive'    => $action,
             'adh_selected'  => ($this->login->isSuperadmin() ? null : $this->login->id),
             'contribution'  => $this->factory->make(Contribution::class)
@@ -851,13 +898,8 @@ class ObjectsController extends AbstractPluginController
                 $date_forecast = $date_begin->modify('+' . ($days - 1) . ' days');
             }
             $params['reservation'] = $reservation;
-            $params['busy_periods'] = $service->getBusyPeriods($object, $reservation?->getId());
             $calendar = $service->getCalendar($object, $this->i18n->getLongID(noutf: true), $reservation?->getId());
-            $params['calendar'] = [
-                'months' => $calendar->getMonths($calendar->getFirstMonth(month: null)),
-                'weekdays' => $calendar->getWeekDays(),
-                'busy_days' => $calendar->getBusyDays()
-            ];
+            $params['busy_days'] = $calendar->getBusyDays();
             $params['available_now'] = $service->isAvailable($object);
             $params['date_begin'] = $date_begin->format(__('Y-m-d'));
             $params['date_forecast'] = $date_forecast->format(__('Y-m-d'));

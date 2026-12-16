@@ -5,7 +5,8 @@
 --
 
 -- Statuses mixed up storage locations, borrow durations and objects condition.
--- In stock statuses become locations, but a single one is no location at all.
+-- In stock statuses some rent used become locations, but a single one is no location at all;
+-- unused ones, like examples installed with the plugin, are left out.
 CREATE SEQUENCE galette_lend_locations_id_seq
     START 1
     INCREMENT 1
@@ -21,8 +22,12 @@ CREATE TABLE galette_lend_locations (
 );
 
 INSERT INTO galette_lend_locations (location_id, name, is_active)
-  SELECT status_id, status_text, is_active FROM galette_lend_status
-  WHERE in_stock = TRUE AND (SELECT COUNT(*) FROM galette_lend_status WHERE in_stock = TRUE) > 1;
+  SELECT s.status_id, s.status_text, s.is_active FROM galette_lend_status s
+  WHERE s.in_stock = TRUE
+    AND EXISTS (SELECT 1 FROM galette_lend_rents r WHERE r.status_id = s.status_id)
+    AND (SELECT COUNT(*) FROM galette_lend_status u
+      WHERE u.in_stock = TRUE
+        AND EXISTS (SELECT 1 FROM galette_lend_rents r WHERE r.status_id = u.status_id)) > 1;
 SELECT setval('galette_lend_locations_id_seq', COALESCE((SELECT MAX(location_id) FROM galette_lend_locations), 0) + 1, false);
 
 ALTER TABLE galette_lend_objects ADD COLUMN location_id integer NULL DEFAULT NULL;

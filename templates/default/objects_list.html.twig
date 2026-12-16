@@ -158,7 +158,7 @@
         <div class="ui warning icon message">
             <i class="clock outline icon" aria-hidden="true"></i>
             <div class="content">
-                <a href="{{ url_for("objectslend_objects", {"option": "availability", "value": overdue}) }}">
+                <a href="{{ url_for("objectslend_objects_overdue") }}">
                     {{ _Tn("%1$d object has not been returned on time", "%1$d objects have not been returned on time", nb_overdue, "objectslend")|format(nb_overdue) }}
                 </a>
             </div>
@@ -166,7 +166,8 @@
     {% endif %}
     <form id="filtre" method="POST" action="{{ url_for("objectslend_filter_objects") }}" class="ui form filters">
         <div class="ui secondary yellow segment">
-            <div class="two fields">
+            {% set by_category = categories|length > 1 or filters.category_filter is not null %}
+            <div class="{{ by_category ? 'three' : 'two' }} fields">
                 {{ lend.searchField(filters.filter_str) }}
                 <div class="field">
                     <label for="field_filter">{{ _T('in:') }}</label>
@@ -176,6 +177,17 @@
                         {% endfor %}
                     </select>
                 </div>
+                {% if by_category %}
+                <div class="field">
+                    <label for="category_filter">{{ _T("Category:", "objectslend") }}</label>
+                    <select name="category_filter" id="category_filter" class="ui dropdown nochosen">
+                        <option value="">{{ _T("All") }}</option>
+                        {% for categ in categories %}
+                            <option value="{{ categ.getId() }}"{% if categ.getId() == filters.category_filter %} selected="selected"{% endif %}>{{ categ.getName() }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
             </div>
             <div class="three fields last-child">
                 <div class="field">
@@ -192,9 +204,6 @@
             </div>
         </div>
     </form>
-    {% if categories|length > 1 or filters.category_filter is not null %}
-        {{ lend.categoryChips(categories, filters.category_filter) }}
-    {% endif %}
 {% endblock %}
 
 {% block body %}

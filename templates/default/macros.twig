@@ -95,12 +95,12 @@
 {% endmacro %}
 
 {# Description and characteristics of an object; purchase price for staff only #}
-{% macro objectDetails(object) %}
+{% macro objectDetails(object, table_class) %}
     {% if object.getDescription() != '' %}
         <div>{{ object.getDescriptionHtml()|raw }}</div>
     {% endif %}
 
-    <table class="ui very basic compact unstackable table">
+    <table class="{{ table_class ?: 'ui very basic compact unstackable table' }}">
         <tbody>
         {% if object.getDimension() != '' %}
             <tr>
@@ -143,27 +143,6 @@
         {% endif %}
         </tbody>
     </table>
-{% endmacro %}
-
-{# Categories as chips, to filter objects list in one click #}
-{% macro categoryChips(categories, current) %}
-    <nav class="ui basic segment" id="category_chips" aria-label="{{ _T("Categories", "objectslend") }}">
-        <div class="ui labels">
-            <a href="{{ url_for("objectslend_objects", {"option": "category", "value": 0}) }}" class="ui {{ current is null ? 'blue' : 'basic' }} label"{% if current is null %} aria-current="true"{% endif %} data-category="">
-                {{ _T("All") }}
-            </a>
-            {% for categ in categories %}
-                {% set active = current == categ.getId() %}
-                <a href="{{ url_for("objectslend_objects", {"option": "category", "value": categ.getId()}) }}" class="ui {{ active ? 'blue' : 'basic' }} image label"{% if active %} aria-current="true"{% endif %} data-category="{{ categ.getId() }}">
-                    <img src="{{ url_for("objectslend_photo", {"type": "category", "mode": "thumbnail", "id": categ.getId()}) }}" alt=""/>
-                    {{ categ.getName(false) }}
-                    {% set nb = categ.getObjectsNb() %}
-                    <span class="detail" aria-hidden="true">{{ nb }}</span>
-                    <span class="visually-hidden">({{ _Tn("%1$d object", "%1$d objects", nb, "objectslend")|format(nb) }})</span>
-                </a>
-            {% endfor %}
-        </div>
-    </nav>
 {% endmacro %}
 
 {# Availability of an object #}

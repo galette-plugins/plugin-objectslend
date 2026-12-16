@@ -1020,7 +1020,12 @@ class ObjectsController extends GaletteRoutingTestCase
         $test_response = $this->app->handle($this->lendPageRequest('take'));
         $this->assertSame(200, $test_response->getStatusCode());
         $body = (string)$test_response->getBody();
-        $this->assertStringContainsString('Already taken', $body);
+        //taken days are greyed out on the calendar
+        $this->assertStringContainsString('id="lend_range"', $body);
+        $this->assertStringContainsString(
+            htmlspecialchars('"' . (new \DateTime('+3 days'))->format('Y-m-d') . '":"borrowed"'),
+            $body
+        );
         $this->assertStringContainsString('Reserve object', $body);
         $this->assertMatchesRegularExpression(
             '/id="date_begin"[^>]*value="' . preg_quote((new \DateTime('+4 days'))->format('Y-m-d'), '/') . '"/',
@@ -1131,18 +1136,11 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('1 object has not been returned on time', $body);
         $this->assertStringContainsString('<span class="ui red label">Overdue</span>', $body);
         $this->assertStringContainsString('Overdue borrowings (1)', $body);
-        $overdue_url = $this->routeparser->urlFor(
-            'objectslend_objects',
-            ['option' => 'availability', 'value' => (string)\GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE]
-        );
+        $overdue_url = $this->routeparser->urlFor('objectslend_objects_overdue');
         $this->assertStringContainsString('href="' . $overdue_url . '"', $body);
 
         //menu link filters the list, the warning is no longer needed
-        $request = $this->createRequest(
-            route_name: 'objectslend_objects',
-            route_args: ['option' => 'availability', 'value' => (string)\GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE]
-        );
-        $body = (string)$this->app->handle($request)->getBody();
+        $body = (string)$this->app->handle($this->createRequest(route_name: 'objectslend_objects_overdue'))->getBody();
         $this->assertSame(
             \GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE,
             $this->session->plugin_objectslend_objects_filter->availability_filter
@@ -1272,7 +1270,11 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->logMember($this->dataAdherentOne());
         $test_response = $this->app->handle($this->lendPageRequest('return'));
         $this->assertSame(200, $test_response->getStatusCode());
-        $this->assertStringContainsString('Test object', (string)$test_response->getBody());
+        $body = (string)$test_response->getBody();
+        $this->assertStringContainsString('Test object', $body);
+        //the object summary card, as on its page
+        $this->assertStringContainsString('id="object_card"', $body);
+        $this->assertStringContainsString('Borrowed since ', $body);
         $this->login->logout();
 
         $this->getMemberTwo();
@@ -1344,12 +1346,11 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('id="calendar_' . $month . '"', $page(['month' => '2001-01']));
         $this->assertStringContainsString('id="calendar_' . $month . '"', $page(['month' => 'nonsense']));
 
-        //taken days cannot be chosen on the borrow page
+        //taken days, with their state, cannot be chosen on the borrow page calendar
         $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
-        $this->assertStringContainsString('id="calendar_' . $month . '"', $body);
-        $this->assertStringNotContainsString('id="calendar_next"', $body);
+        $this->assertStringContainsString('id="lend_range"', $body);
         $this->assertStringContainsString(
-            'data-busy-days="' . htmlspecialchars(json_encode([$raw(2), $raw(3)]) ?: '') . '"',
+            'data-busy-days="' . htmlspecialchars(json_encode([$raw(2) => 'reserved', $raw(3) => 'reserved']) ?: '') . '"',
             $body
         );
     }
@@ -1398,7 +1399,7 @@ class ObjectsController extends GaletteRoutingTestCase
 
         //borrow page proposes days right after
         $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
-        $this->assertStringContainsString('Already taken', $body);
+        $this->assertStringContainsString(htmlspecialchars('"' . date('Y-m-d', strtotime('+2 days')) . '":"reserved"'), $body);
         $this->assertMatchesRegularExpression(
             '/id="date_begin"[^>]*value="' . preg_quote($this->localDay(0), '/') . '"/',
             $body
@@ -1415,7 +1416,7 @@ class ObjectsController extends GaletteRoutingTestCase
             sprintf('Reserved from %1$s to %2$s', $this->localDay(0), $this->localDay(3)),
             $body
         );
-        $this->assertStringNotContainsString('Already taken', $body);
+        $this->assertStringContainsString('data-busy-days="{}"', $body);
 
         $test_response = $this->app->handle(
             $this->takeRequest(['date_begin' => $this->localDay(0), 'expected_return' => $this->localDay(3)])
@@ -1527,17 +1528,13 @@ class ObjectsController extends GaletteRoutingTestCase
     }
 
     /**
-     * Categories are chips above the list, one click to filter
+     * Categories filter the list from the search form
      */
-    public function testCategoryChips(): void
+    public function testCategoryFilter(): void
     {
         $list = fn(array $args = []) => (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_objects', route_args: $args)
         )->getBody();
-        $chip_url = fn(int $id) => $this->routeparser->urlFor(
-            'objectslend_objects',
-            ['option' => 'category', 'value' => (string)$id]
-        );
 
         $categories = [];
         foreach (['Tools', 'Games'] as $name) {
@@ -1551,11 +1548,11 @@ class ObjectsController extends GaletteRoutingTestCase
 
         try {
             $this->logSuperAdmin();
-            //no chips while a single category holds objects
+            //no category to choose while a single one holds objects
             $object = new LendObject($this->zdb, $this->object_id);
             $object->setCategoryId($tools);
             $object->store();
-            $this->assertStringNotContainsString('id="category_chips"', $list());
+            $this->assertStringNotContainsString('name="category_filter"', $list());
 
             $other = new LendObject($this->zdb);
             $other->setName('Board game');
@@ -1563,19 +1560,19 @@ class ObjectsController extends GaletteRoutingTestCase
             $other->store();
 
             $body = $list();
-            $this->assertStringContainsString('id="category_chips"', $body);
-            $this->assertStringNotContainsString('name="category_filter"', $body);
-            $this->assertMatchesRegularExpression('#href="' . preg_quote($chip_url(0), '#') . '" class="ui blue label" aria-current="true"#', $body);
-            $this->assertStringContainsString('href="' . $chip_url($tools) . '" class="ui basic image label"', $body);
-            $this->assertStringContainsString('(1 object)', $body);
+            $this->assertStringContainsString('name="category_filter"', $body);
+            $this->assertStringContainsString('<option value="' . $tools . '">Tools (1)</option>', $body);
+            $this->assertStringContainsString('<option value="' . $games . '">Games (1)</option>', $body);
             $this->assertStringContainsString('Board game', $body);
 
-            $body = $list(['option' => 'category', 'value' => (string)$games]);
-            $this->assertSame($games, $this->session->plugin_objectslend_objects_filter->category_filter);
-            $this->assertStringContainsString('href="' . $chip_url($games) . '" class="ui blue image label" aria-current="true"', $body);
-            $this->assertStringContainsString('href="' . $chip_url(0) . '" class="ui basic label"', $body);
+            $request = $this->createRequest(route_name: 'objectslend_filter_objects', method: 'POST')
+                ->withParsedBody(['filter_str' => '', 'category_filter' => (string)$games]);
+            $this->assertSame(301, $this->app->handle($request)->getStatusCode());
+            $this->assertSame((string)$games, (string)$this->session->plugin_objectslend_objects_filter->category_filter);
+            $body = $list();
+            $this->assertStringContainsString('<option value="' . $games . '" selected="selected">Games (1)</option>', $body);
             //other categories are still offered
-            $this->assertStringContainsString('href="' . $chip_url($tools) . '"', $body);
+            $this->assertStringContainsString('<option value="' . $tools . '">Tools (1)</option>', $body);
             $this->assertStringContainsString('Board game', $body);
             $this->assertStringNotContainsString('Test object', $body);
 
@@ -1614,9 +1611,13 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('Test object', $body);
         $this->assertStringContainsString('id="busy_periods"', $body);
         $this->assertStringContainsString('id="object_history"', $body);
+        $this->assertStringContainsString('id="object_statistics"', $body);
         $this->assertStringContainsString('by ' . $member_two_name . ' since ', $body);
         $this->assertStringContainsString($return_url, $body);
         $this->assertStringContainsString('Reserve for later', $body);
+        //a QR code opens the page, as the label printed from the object card
+        $this->assertStringContainsString('id="qrcode_object"', $body);
+        $this->assertStringContainsString('<img src="data:image/svg+xml;base64,', $body);
         $this->login->logout();
 
         //members do not know who borrowed it
@@ -1626,6 +1627,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('id="busy_periods"', $body);
         $this->assertStringNotContainsString($member_two_name, $body);
         $this->assertStringNotContainsString('id="object_history"', $body);
+        $this->assertStringNotContainsString('id="object_statistics"', $body);
         $this->assertStringNotContainsString($return_url, $body);
         $this->assertStringContainsString($take_url, $body);
         $this->assertStringContainsString('Reserve for later', $body);

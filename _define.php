@@ -56,7 +56,9 @@ return new PluginDefinition(
         'objectslend_requests'              => 'objectslend:lend',
         'objectslend_request_doaccept'      => 'objectslend:lend',
         'objectslend_request_dodecline'     => 'objectslend:lend',
+        'objectslend_objects_overdue'       => 'objectslend:lend',
         'objectslend_statistics'            => 'objectslend:lend',
+        'objectslend_filter_statistics'     => 'objectslend:lend',
         'objectslend_borrowings_export'     => 'objectslend:lend',
         //members borrow and give back objects, as plugin preferences allow
         'objectslend_objects'               => 'member',
