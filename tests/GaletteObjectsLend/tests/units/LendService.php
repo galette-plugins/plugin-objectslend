@@ -17,6 +17,8 @@ use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\Entity\LendLocation;
 use GaletteObjectsLend\LendPreferences;
 use GaletteObjectsLend\LendException;
+use Galette\Events\GaletteEvent;
+use League\Event\EventDispatcher;
 
 /**
  * Lend service tests
@@ -35,6 +37,9 @@ class LendService extends GaletteTestCase
     private int $object_id;
     /** @var array<string,mixed> */
     private array $orig_prefs;
+    private EventDispatcher $emitter;
+    /** @var list<array{string, int, int}> Emitted events: name, rent id and state */
+    private array $events;
 
     /**
      * Set up tests
@@ -42,6 +47,29 @@ class LendService extends GaletteTestCase
     public function setUp(): void
     {
         parent::setUp();
+
+        $this->events = [];
+        $this->emitter = new EventDispatcher();
+        foreach (
+            [
+                \GaletteObjectsLend\LendService::EVENT_REQUESTED,
+                \GaletteObjectsLend\LendService::EVENT_ACCEPTED,
+                \GaletteObjectsLend\LendService::EVENT_DECLINED,
+                \GaletteObjectsLend\LendService::EVENT_RESERVED,
+                \GaletteObjectsLend\LendService::EVENT_CANCELLED,
+                \GaletteObjectsLend\LendService::EVENT_STARTED,
+                \GaletteObjectsLend\LendService::EVENT_RETURNED,
+            ] as $name
+        ) {
+            $this->emitter->subscribeTo(
+                $name,
+                function (GaletteEvent $event): void {
+                    $rent = $event->getObject();
+                    $this->assertInstanceOf(LendRent::class, $rent);
+                    $this->events[] = [$event->eventName(), (int)$rent->getId(), $rent->getState()];
+                }
+            );
+        }
 
         $this->orig_prefs = [];
         foreach (array_keys(LendPreferences::getSchema()) as $name) {
@@ -113,7 +141,8 @@ class LendService extends GaletteTestCase
             login: $this->login,
             lendsprefs: new LendPreferences($this->preferences),
             factory: $this->container->get(\Galette\Core\ObjectFactory::class),
-            access: $this->container->get(\Galette\Access\AccessControl::class)
+            access: $this->container->get(\Galette\Access\AccessControl::class),
+            emitter: $this->emitter
         );
     }
 
@@ -854,5 +883,101 @@ class LendService extends GaletteTestCase
         $service->giveBack($service->getObject($this->object_id));
         $service->accept(new LendRent($this->zdb, (int)$old->getId()));
         $this->assertSame($this->day(0), (new LendRent($this->zdb, (int)$old->getId()))->getRawDateBegin());
+    }
+
+    /**
+     * Each rent change is emitted once stored, with the rent
+     */
+    public function testEvents(): void
+    {
+        $member = $this->getMemberOne();
+        $this->logSuperAdmin();
+        $service = $this->getService();
+
+        //nothing is emitted when nothing is stored
+        try {
+            $service->take(
+                object: $service->getObject($this->object_id),
+                member_id: $member->id,
+                payment_type: 999999
+            );
+            $this->fail('Take should have failed');
+        } catch (LendException) {
+            $this->expectLogEntry(Analog::WARNING, 'Unknown payment type 999999');
+            $this->expectLogEntry(Analog::ERROR, 'Some errors has been threw attempting to edit/store a contribution');
+            $this->expectLogEntry(Analog::ERROR, 'Unable to generate contribution for object #' . $this->object_id);
+        }
+        $this->assertSame([], $this->events);
+
+        $reserved = $service->reserve(
+            object: $service->getObject($this->object_id),
+            date_begin: $this->day(5),
+            date_forecast: $this->day(6),
+            member_id: $member->id
+        );
+        $service->cancel($reserved);
+
+        $service->take($service->getObject($this->object_id), member_id: $member->id);
+        $object = $service->getObject($this->object_id);
+        $started = (int)$object->getRentId();
+        $service->giveBack($object);
+
+        $this->assertSame(
+            [
+                ['objectslend.rent.reserved', (int)$reserved->getId(), LendRent::STATE_RESERVED],
+                ['objectslend.rent.cancelled', (int)$reserved->getId(), LendRent::STATE_CANCELLED],
+                ['objectslend.rent.started', $started, LendRent::STATE_ONGOING],
+                ['objectslend.rent.returned', $started, LendRent::STATE_RETURNED],
+            ],
+            $this->events
+        );
+
+        //requests
+        $this->events = [];
+        $this->assertTrue($this->preferences->setValue(LendPreferences::VALIDATE_REQUESTS, 1, $this->login));
+        $this->login->logout();
+        $this->logMember($this->dataAdherentOne());
+        $service = $this->getService();
+        $object = $service->getObject($this->object_id);
+        $accepted = $service->request($object, $this->day(1), $this->day(2));
+        $declined = $service->request($object, $this->day(4), $this->day(5));
+        $this->login->logout();
+
+        $this->logSuperAdmin();
+        $service = $this->getService();
+        $service->accept($accepted);
+        $service->decline($declined, 'Not available');
+
+        $this->assertSame(
+            [
+                ['objectslend.rent.requested', (int)$accepted->getId(), LendRent::STATE_REQUESTED],
+                ['objectslend.rent.requested', (int)$declined->getId(), LendRent::STATE_REQUESTED],
+                ['objectslend.rent.accepted', (int)$accepted->getId(), LendRent::STATE_RESERVED],
+                ['objectslend.rent.declined', (int)$declined->getId(), LendRent::STATE_CANCELLED],
+            ],
+            $this->events
+        );
+
+        //member removal returns objects and cancels reservations
+        $this->events = [];
+        $service->take($service->getObject($this->object_id), member_id: $member->id);
+        $started = (int)$service->getObject($this->object_id)->getRentId();
+        $later = $service->reserve(
+            object: $service->getObject($this->object_id),
+            date_begin: $this->day(8),
+            date_forecast: $this->day(9),
+            member_id: $member->id
+        );
+        $this->events = [];
+        $service->giveBackMemberObjects((int)$member->id);
+
+        $this->assertSame(
+            [
+                ['objectslend.rent.returned', $started, LendRent::STATE_RETURNED],
+                ['objectslend.rent.cancelled', (int)$accepted->getId(), LendRent::STATE_CANCELLED],
+                ['objectslend.rent.cancelled', (int)$later->getId(), LendRent::STATE_CANCELLED],
+            ],
+            $this->events
+        );
     }
 }
