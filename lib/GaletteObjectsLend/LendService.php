@@ -172,11 +172,32 @@ class LendService
             $amount = null;
         }
 
-        return $this->inTransaction(function () use ($object, $member_id, $date_forecast, $amount, $payment_type) {
+        //a reservation of the borrower starting today, or before, is picked up
+        $reservation = null;
+        foreach ((new Rents($this->zdb))->getReservationsFor((int)$object->getId()) as $candidate) {
+            if ($candidate->getAdherentId() === $member_id && $candidate->isPickupDay()) {
+                $reservation = $candidate;
+                break;
+            }
+        }
+
+        $today = date('Y-m-d');
+        $end = $date_forecast !== null && $date_forecast !== ''
+            ? $this->parseDay($date_forecast)
+            : $reservation?->getRawDateForecast();
+        $this->refuseConflict(
+            object: $object,
+            begin: $today,
+            end: max($today, $end ?? $today),
+            except_id: $reservation?->getId()
+        );
+
+        return $this->inTransaction(function () use ($object, $member_id, $date_forecast, $amount, $payment_type, $reservation) {
             $rent = $this->openRent(
                 object: $object,
                 member_id: $member_id,
-                date_forecast: $date_forecast
+                date_forecast: $date_forecast,
+                reservation: $reservation
             );
 
             $amount ??= $this->getAmount($object, $rent->getDays());
@@ -190,6 +211,244 @@ class LendService
             }
             return null;
         });
+    }
+
+    /**
+     * Can object be reserved?
+     *
+     * Objects in maintenance or currently borrowed can be, for later;
+     * withdrawn ones cannot.
+     *
+     * @param LendObject $object Object, loaded with getObject()
+     */
+    public function isReservable(LendObject $object): bool
+    {
+        return $object->getId() !== null && $object->isActive();
+    }
+
+    /**
+     * Reserve an object for later
+     *
+     * Nothing is paid yet: the contribution, if any, is generated when the
+     * reservation is picked up.
+     *
+     * @param LendObject $object        Object, loaded with getObject()
+     * @param string     $date_begin    First day, localized or not
+     * @param string     $date_forecast Expected return day, localized or not
+     * @param ?int       $member_id     Borrower; only staff may reserve for someone else
+     *
+     * @throws LendException
+     */
+    public function reserve(
+        LendObject $object,
+        string $date_begin,
+        string $date_forecast,
+        ?int $member_id = null
+    ): LendRent {
+        if (!$this->canTake()) {
+            $this->refuse(
+                'Trying to reserve an object without appropriate rights!',
+                $object,
+                _T("You do not have rights to borrow objects!", "objectslend")
+            );
+        }
+
+        if (!$this->isReservable($object)) {
+            $this->refuse(
+                'Trying to reserve an inactive object!',
+                $object,
+                _T("This object cannot be borrowed.", "objectslend")
+            );
+        }
+
+        $begin = $this->parseDay($date_begin);
+        $end = $this->parseDay($date_forecast);
+        if ($begin === null || $end === null || $begin < date('Y-m-d') || $end < $begin) {
+            $this->refuse(
+                'Trying to reserve an object with invalid dates!',
+                $object,
+                _T("Reservation dates are not valid.", "objectslend")
+            );
+        }
+
+        $this->refuseConflict($object, $begin, $end);
+
+        if ($member_id === null || !$this->isManager()) {
+            $member_id = $this->login->id;
+        }
+
+        $rent = new LendRent($this->zdb);
+        $rent
+            ->setObjectId((int)$object->getId())
+            ->setAdherentId($member_id)
+            ->setState(LendRent::STATE_RESERVED)
+            ->setDateBegin($begin . ' 00:00:00')
+            ->setDateForecast($end);
+        $this->inTransaction(function () use ($rent): void {
+            $rent->store();
+        });
+
+        return $rent;
+    }
+
+    /**
+     * Can current user cancel a reservation?
+     *
+     * Staff lending objects can cancel any; members their own ones.
+     *
+     * @param LendRent $rent Reservation
+     */
+    public function canCancel(LendRent $rent): bool
+    {
+        return $rent->isReserved()
+            && (
+                $this->isManager()
+                || ($rent->getAdherentId() !== null && $this->login->id == $rent->getAdherentId())
+            );
+    }
+
+    /**
+     * Cancel a reservation
+     *
+     * @param LendRent $rent     Reservation
+     * @param string   $comments Comment on the cancelled reservation
+     *
+     * @throws LendException
+     */
+    public function cancel(LendRent $rent, string $comments = ''): void
+    {
+        if (!$this->canCancel($rent)) {
+            Analog::log(
+                'Trying to cancel reservation #' . $rent->getId() . ' without appropriate rights,'
+                . ' or not a reservation! (user ' . $this->login->login . ')',
+                Analog::WARNING
+            );
+            throw new LendException(_T("This reservation cannot be cancelled.", "objectslend"));
+        }
+
+        $this->inTransaction(function () use ($rent, $comments): void {
+            $this->cancelRent($rent, $comments);
+        });
+    }
+
+    /**
+     * Get first day an object can be borrowed from, for a number of days
+     *
+     * @param LendObject $object Object, loaded with getObject()
+     * @param int        $days   Number of days, first one included
+     *
+     * @return string Raw date
+     */
+    public function getFirstFreeDay(LendObject $object, int $days): string
+    {
+        $begin = date('Y-m-d');
+        foreach ($this->getBusyPeriods($object) as $period) {
+            $end = $this->addDays($begin, max(1, $days) - 1);
+            if ($period['begin'] <= $end && $begin <= $period['end']) {
+                $begin = max($begin, $this->addDays($period['end'], 1));
+            }
+        }
+        return $begin;
+    }
+
+    /**
+     * Get days an object is borrowed or reserved, soonest first
+     *
+     * An overdue borrowing goes on until today at least.
+     *
+     * @param LendObject $object    Object, loaded with getObject()
+     * @param ?int       $except_id Reservation to leave out
+     *
+     * @return array<int, array{begin: string, end: string, rent: LendRent}> Raw dates, both included
+     */
+    public function getBusyPeriods(LendObject $object, ?int $except_id = null): array
+    {
+        $periods = [];
+        $today = date('Y-m-d');
+        if ($object->getRentId() !== null) {
+            $rent = new LendRent($this->zdb, $object->getRentId());
+            $periods[] = [
+                'begin' => $rent->getRawDateBegin(),
+                'end' => max($today, $rent->getRawDateForecast() ?? $today),
+                'rent' => $rent
+            ];
+        }
+        foreach ((new Rents($this->zdb))->getReservationsFor((int)$object->getId(), $except_id) as $rent) {
+            $periods[] = [
+                'begin' => $rent->getRawDateBegin(),
+                'end' => $rent->getRawDateForecast() ?? $rent->getRawDateBegin(),
+                'rent' => $rent
+            ];
+        }
+        usort($periods, fn(array $a, array $b): int => $a['begin'] <=> $b['begin']);
+        return $periods;
+    }
+
+    /**
+     * Refuse when an object is borrowed or reserved some of the days
+     *
+     * @param LendObject $object    Object
+     * @param string     $begin     First day, raw date
+     * @param string     $end       Last day, raw date
+     * @param ?int       $except_id Reservation to leave out
+     *
+     * @throws LendException
+     */
+    private function refuseConflict(LendObject $object, string $begin, string $end, ?int $except_id = null): void
+    {
+        foreach ($this->getBusyPeriods($object, $except_id) as $period) {
+            if ($period['begin'] <= $end && $begin <= $period['end']) {
+                $this->refuse(
+                    'Trying to borrow or reserve an object already taken on these days!',
+                    $object,
+                    sprintf(
+                        //TRANS: %1$s and %2$s are dates
+                        _T('This object is already taken from %1$s to %2$s.', 'objectslend'),
+                        $this->formatDay($period['begin']),
+                        $this->formatDay($period['end'])
+                    )
+                );
+            }
+        }
+    }
+
+    /**
+     * Parse a day, localized or not
+     *
+     * @param string $value Date
+     *
+     * @return ?string Raw date, null if it cannot be parsed
+     */
+    private function parseDay(string $value): ?string
+    {
+        foreach ([__('Y-m-d'), 'Y-m-d'] as $format) {
+            $date = \DateTimeImmutable::createFromFormat('!' . $format, trim($value));
+            if ($date !== false && $date->format($format) === trim($value)) {
+                return $date->format('Y-m-d');
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Format a raw date for users
+     *
+     * @param string $date Raw date
+     */
+    private function formatDay(string $date): string
+    {
+        return (new \DateTimeImmutable($date))->format(__('Y-m-d'));
+    }
+
+    /**
+     * Add days to a raw date
+     *
+     * @param string $date Raw date
+     * @param int    $days Number of days
+     */
+    private function addDays(string $date, int $days): string
+    {
+        return (new \DateTimeImmutable($date))->modify('+' . $days . ' days')->format('Y-m-d');
     }
 
     /**
@@ -253,7 +512,7 @@ class LendService
     }
 
     /**
-     * Give back objects held by a member who is being removed
+     * Give back objects held by a member who is being removed, and cancel their reservations
      *
      * Objects stay where they are stored. Rights to remove the member have
      * already been checked.
@@ -269,19 +528,23 @@ class LendService
                 'o.' . LendRent::PK . ' = r.' . LendRent::PK,
                 []
             )
-            ->where(['r.adherent_id' => $member_id, 'r.date_end' => null]);
+            ->where(['r.adherent_id' => $member_id, 'r.state' => LendRent::STATE_ONGOING]);
 
         $object_ids = [];
         foreach ($this->zdb->execute($select) as $row) {
             $object_ids[] = (int)$row[LendObject::PK];
         }
-        if ($object_ids === []) {
+        $reservations = (new Rents($this->zdb))->getReservedBy($member_id);
+        if ($object_ids === [] && $reservations === []) {
             return;
         }
 
-        $this->inTransaction(function () use ($object_ids): void {
+        $this->inTransaction(function () use ($object_ids, $reservations): void {
             foreach ($object_ids as $object_id) {
                 $this->closeRent($object_id, _T("Returned on member removal", "objectslend"));
+            }
+            foreach ($reservations as $reservation) {
+                $this->cancelRent($reservation, _T("Cancelled on member removal", "objectslend"));
             }
         });
     }
@@ -292,18 +555,25 @@ class LendService
      * @param LendObject $object        Object
      * @param int        $member_id     Borrower
      * @param ?string    $date_forecast Expected return date
+     * @param ?LendRent  $reservation   Reservation picked up, which becomes the new rent
      */
-    private function openRent(LendObject $object, int $member_id, ?string $date_forecast = null): LendRent
-    {
+    private function openRent(
+        LendObject $object,
+        int $member_id,
+        ?string $date_forecast = null,
+        ?LendRent $reservation = null
+    ): LendRent {
         $object_id = (int)$object->getId();
 
         (new Rents($this->zdb))->closeAllForObject($object_id, '');
 
-        $rent = new LendRent($this->zdb);
+        $rent = $reservation ?? new LendRent($this->zdb);
         $rent
             ->setObjectId($object_id)
-            ->setAdherentId($member_id);
-        if ($date_forecast !== null) {
+            ->setAdherentId($member_id)
+            ->setState(LendRent::STATE_ONGOING)
+            ->setDateBegin(date('Y-m-d H:i:s'));
+        if ($date_forecast !== null && $date_forecast !== '') {
             $rent->setDateForecast($date_forecast);
         }
         $rent->store();
@@ -335,6 +605,23 @@ class LendService
             ->set($values)
             ->where([LendObject::PK => $object_id]);
         $this->zdb->execute($update);
+    }
+
+    /**
+     * Cancel a reservation
+     *
+     * @param LendRent $rent     Reservation
+     * @param string   $comments Comment on the cancelled reservation
+     */
+    private function cancelRent(LendRent $rent, string $comments): void
+    {
+        $rent
+            ->setState(LendRent::STATE_CANCELLED)
+            ->setDateEnd(date('Y-m-d H:i:s'));
+        if ($comments !== '') {
+            $rent->setComments(trim($rent->getComments() . "\n" . $comments));
+        }
+        $rent->store();
     }
 
     /**
