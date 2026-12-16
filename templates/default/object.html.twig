@@ -94,35 +94,45 @@
                     </div>
                 {% endif %}
 
-                <div class="ui fluid vertical buttons">
+                {# one button a line, apart from each other #}
+                <div class="ui list" id="object_actions">
                     {% if can_give_back %}
-                        <a href="{{ url_for("objectslend_object_take", {"action": "return", "id": object.getId()}) }}" class="ui labeled icon button">
-                            <i class="share orange icon" aria-hidden="true"></i>
-                            {{ _T("Give back", "objectslend") }}
-                        </a>
+                        <div class="item">
+                            <a href="{{ url_for("objectslend_object_take", {"action": "return", "id": object.getId()}) }}" class="ui fluid orange labeled icon button">
+                                <i class="share icon" aria-hidden="true"></i>
+                                {{ _T("Give back", "objectslend") }}
+                            </a>
+                        </div>
                     {% endif %}
                     {% if can_take %}
-                        <a href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}" class="ui primary labeled icon button">
-                            <i class="shopping basket icon" aria-hidden="true"></i>
-                            {% if can_lend %}{{ _T("Lend", "objectslend") }}{% else %}{{ _T("Borrow", "objectslend") }}{% endif %}
-                        </a>
+                        <div class="item">
+                            <a href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}" class="ui fluid primary labeled icon button">
+                                <i class="shopping basket icon" aria-hidden="true"></i>
+                                {% if can_lend %}{{ _T("Lend", "objectslend") }}{% else %}{{ _T("Borrow", "objectslend") }}{% endif %}
+                            </a>
+                        </div>
                     {% elseif can_reserve %}
-                        <a href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}" class="ui labeled icon button">
-                            <i class="calendar plus icon" aria-hidden="true"></i>
-                            {{ _T("Reserve for later", "objectslend") }}
-                        </a>
-                    {% endif %}
-                    {% if can('objectslend:edit') %}
-                        <a href="{{ url_for("objectslend_object_edit", {"id": object.getId()}) }}" class="ui labeled icon button">
-                            <i class="edit icon" aria-hidden="true"></i>
-                            {{ _T("Edit object", "objectslend") }}
-                        </a>
-                        <a href="{{ url_for("objectslend_object_print", {"id": object.getId()}) }}" class="ui labeled icon button">
-                            <i class="file pdf grey icon" aria-hidden="true"></i>
-                            {{ _T("Object card in PDF", "objectslend") }}
-                        </a>
+                        <div class="item">
+                            <a href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}" class="ui fluid primary labeled icon button">
+                                <i class="calendar plus icon" aria-hidden="true"></i>
+                                {{ _T("Reserve for later", "objectslend") }}
+                            </a>
+                        </div>
                     {% endif %}
                 </div>
+                {% if can('objectslend:edit') %}
+                    <div class="ui divider"></div>
+                    <div class="ui link list" id="object_tools">
+                        <a href="{{ url_for("objectslend_object_edit", {"id": object.getId()}) }}" class="item">
+                            <i class="edit icon" aria-hidden="true"></i>
+                            <div class="content">{{ _T("Edit object", "objectslend") }}</div>
+                        </a>
+                        <a href="{{ url_for("objectslend_object_print", {"id": object.getId()}) }}" class="item">
+                            <i class="file pdf icon" aria-hidden="true"></i>
+                            <div class="content">{{ _T("Object card in PDF", "objectslend") }}</div>
+                        </a>
+                    </div>
+                {% endif %}
             </div>
         </div>
 
