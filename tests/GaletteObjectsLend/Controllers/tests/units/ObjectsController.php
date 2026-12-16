@@ -1527,17 +1527,13 @@ class ObjectsController extends GaletteRoutingTestCase
     }
 
     /**
-     * Categories are chips above the list, one click to filter
+     * Categories filter the list from the search form
      */
-    public function testCategoryChips(): void
+    public function testCategoryFilter(): void
     {
         $list = fn(array $args = []) => (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_objects', route_args: $args)
         )->getBody();
-        $chip_url = fn(int $id) => $this->routeparser->urlFor(
-            'objectslend_objects',
-            ['option' => 'category', 'value' => (string)$id]
-        );
 
         $categories = [];
         foreach (['Tools', 'Games'] as $name) {
@@ -1551,11 +1547,11 @@ class ObjectsController extends GaletteRoutingTestCase
 
         try {
             $this->logSuperAdmin();
-            //no chips while a single category holds objects
+            //no category to choose while a single one holds objects
             $object = new LendObject($this->zdb, $this->object_id);
             $object->setCategoryId($tools);
             $object->store();
-            $this->assertStringNotContainsString('id="category_chips"', $list());
+            $this->assertStringNotContainsString('name="category_filter"', $list());
 
             $other = new LendObject($this->zdb);
             $other->setName('Board game');
@@ -1563,19 +1559,19 @@ class ObjectsController extends GaletteRoutingTestCase
             $other->store();
 
             $body = $list();
-            $this->assertStringContainsString('id="category_chips"', $body);
-            $this->assertStringNotContainsString('name="category_filter"', $body);
-            $this->assertMatchesRegularExpression('#href="' . preg_quote($chip_url(0), '#') . '" class="ui blue label" aria-current="true"#', $body);
-            $this->assertStringContainsString('href="' . $chip_url($tools) . '" class="ui basic image label"', $body);
-            $this->assertStringContainsString('(1 object)', $body);
+            $this->assertStringContainsString('name="category_filter"', $body);
+            $this->assertStringContainsString('<option value="' . $tools . '">Tools (1)</option>', $body);
+            $this->assertStringContainsString('<option value="' . $games . '">Games (1)</option>', $body);
             $this->assertStringContainsString('Board game', $body);
 
-            $body = $list(['option' => 'category', 'value' => (string)$games]);
-            $this->assertSame($games, $this->session->plugin_objectslend_objects_filter->category_filter);
-            $this->assertStringContainsString('href="' . $chip_url($games) . '" class="ui blue image label" aria-current="true"', $body);
-            $this->assertStringContainsString('href="' . $chip_url(0) . '" class="ui basic label"', $body);
+            $request = $this->createRequest(route_name: 'objectslend_filter_objects', method: 'POST')
+                ->withParsedBody(['filter_str' => '', 'category_filter' => (string)$games]);
+            $this->assertSame(301, $this->app->handle($request)->getStatusCode());
+            $this->assertSame((string)$games, (string)$this->session->plugin_objectslend_objects_filter->category_filter);
+            $body = $list();
+            $this->assertStringContainsString('<option value="' . $games . '" selected="selected">Games (1)</option>', $body);
             //other categories are still offered
-            $this->assertStringContainsString('href="' . $chip_url($tools) . '"', $body);
+            $this->assertStringContainsString('<option value="' . $tools . '">Tools (1)</option>', $body);
             $this->assertStringContainsString('Board game', $body);
             $this->assertStringNotContainsString('Test object', $body);
 
