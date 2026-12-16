@@ -173,12 +173,12 @@ class LendService
         }
 
         //a reservation of the borrower starting today, or before, is picked up
-        $reservation = null;
-        foreach ((new Rents($this->zdb))->getReservationsFor((int)$object->getId()) as $candidate) {
-            if ($candidate->getAdherentId() === $member_id && $candidate->isPickupDay()) {
-                $reservation = $candidate;
-                break;
-            }
+        $reservation = $this->getPickup($object, (int)$member_id);
+        //an accepted request is picked up as any reservation, for the days staff accepted
+        if ($reservation === null) {
+            $this->refuseUnrequested($object);
+        } elseif ($this->mustRequest()) {
+            $date_forecast = null;
         }
 
         $today = date('Y-m-d');
@@ -211,6 +211,22 @@ class LendService
             }
             return null;
         });
+    }
+
+    /**
+     * Get the reservation of a member that can be picked up today, if any
+     *
+     * @param LendObject $object    Object, loaded with getObject()
+     * @param int        $member_id Borrower
+     */
+    public function getPickup(LendObject $object, int $member_id): ?LendRent
+    {
+        foreach ((new Rents($this->zdb))->getReservationsFor((int)$object->getId()) as $candidate) {
+            if ($candidate->getAdherentId() === $member_id && $candidate->isPickupDay()) {
+                return $candidate;
+            }
+        }
+        return null;
     }
 
     /**
@@ -253,6 +269,166 @@ class LendService
             );
         }
 
+        $this->refuseUnrequested($object);
+
+        if ($member_id === null || !$this->isManager()) {
+            $member_id = $this->login->id;
+        }
+
+        return $this->book(
+            object: $object,
+            date_begin: $date_begin,
+            date_forecast: $date_forecast,
+            member_id: (int)$member_id,
+            state: LendRent::STATE_RESERVED
+        );
+    }
+
+    /**
+     * Must current user ask staff to borrow or reserve objects?
+     *
+     * Staff lending objects never have to.
+     */
+    public function mustRequest(): bool
+    {
+        return !$this->isManager()
+            && $this->lendsprefs->isEnabled(LendPreferences::VALIDATE_REQUESTS);
+    }
+
+    /**
+     * Ask staff to borrow an object
+     *
+     * Days asked for are kept for the member until staff accept or decline
+     * the request; once accepted, it is a reservation.
+     *
+     * @param LendObject $object        Object, loaded with getObject()
+     * @param string     $date_begin    First day, localized or not; today if empty
+     * @param string     $date_forecast Expected return day, localized or not;
+     *                                  from the object default rent days if empty
+     *
+     * @throws LendException
+     */
+    public function request(LendObject $object, string $date_begin, string $date_forecast): LendRent
+    {
+        if (!$this->canTake()) {
+            $this->refuse(
+                'Trying to request an object without appropriate rights!',
+                $object,
+                _T("You do not have rights to borrow objects!", "objectslend")
+            );
+        }
+
+        if (trim($date_begin) === '') {
+            $date_begin = date('Y-m-d');
+        }
+        if (trim($date_forecast) === '') {
+            $date_forecast = $this->addDays(
+                $this->parseDay($date_begin) ?? date('Y-m-d'),
+                max(1, $this->getDefaultRentDays($object)) - 1
+            );
+        }
+
+        return $this->book(
+            object: $object,
+            date_begin: $date_begin,
+            date_forecast: $date_forecast,
+            member_id: (int)$this->login->id,
+            state: LendRent::STATE_REQUESTED
+        );
+    }
+
+    /**
+     * Can current user accept or decline a request?
+     *
+     * @param LendRent $rent Request
+     */
+    public function canValidate(LendRent $rent): bool
+    {
+        return $this->isManager() && $rent->isRequested();
+    }
+
+    /**
+     * Accept a request: it becomes a reservation
+     *
+     * A request whose first day has passed starts today.
+     *
+     * @param LendRent $rent Request
+     *
+     * @throws LendException
+     */
+    public function accept(LendRent $rent): void
+    {
+        $object = $this->getObject((int)$rent->getObjectId());
+        if (!$this->canValidate($rent)) {
+            $this->refuse(
+                'Trying to accept request #' . $rent->getId() . ' without appropriate rights, or not a request!',
+                $object,
+                _T("This request cannot be accepted.", "objectslend")
+            );
+        }
+
+        $today = date('Y-m-d');
+        $begin = max($today, $rent->getRawDateBegin());
+        $end = $rent->getRawDateForecast() ?? $begin;
+        if (!$this->isReservable($object) || $end < $today) {
+            $this->refuse(
+                'Trying to accept a request for an inactive object, or over!',
+                $object,
+                _T("This request cannot be accepted.", "objectslend")
+            );
+        }
+        $this->refuseConflict(object: $object, begin: $begin, end: $end, except_id: $rent->getId());
+
+        $rent
+            ->setState(LendRent::STATE_RESERVED)
+            ->setDateBegin($begin . ' 00:00:00');
+        $this->inTransaction(function () use ($rent): void {
+            $rent->store();
+        });
+    }
+
+    /**
+     * Decline a request
+     *
+     * @param LendRent $rent   Request
+     * @param string   $reason Why it is declined, told to the member
+     *
+     * @throws LendException
+     */
+    public function decline(LendRent $rent, string $reason = ''): void
+    {
+        if (!$this->canValidate($rent)) {
+            Analog::log(
+                'Trying to decline request #' . $rent->getId() . ' without appropriate rights,'
+                . ' or not a request! (user ' . $this->login->login . ')',
+                Analog::WARNING
+            );
+            throw new LendException(_T("This request cannot be declined.", "objectslend"));
+        }
+
+        $this->inTransaction(function () use ($rent, $reason): void {
+            $this->cancelRent($rent, $reason);
+        });
+    }
+
+    /**
+     * Keep days of an object for a member
+     *
+     * @param LendObject $object        Object
+     * @param string     $date_begin    First day, localized or not
+     * @param string     $date_forecast Expected return day, localized or not
+     * @param int        $member_id     Borrower
+     * @param int        $state         Reservation or request
+     *
+     * @throws LendException
+     */
+    private function book(
+        LendObject $object,
+        string $date_begin,
+        string $date_forecast,
+        int $member_id,
+        int $state
+    ): LendRent {
         if (!$this->isReservable($object)) {
             $this->refuse(
                 'Trying to reserve an inactive object!',
@@ -273,15 +449,11 @@ class LendService
 
         $this->refuseConflict($object, $begin, $end);
 
-        if ($member_id === null || !$this->isManager()) {
-            $member_id = $this->login->id;
-        }
-
         $rent = new LendRent($this->zdb);
         $rent
             ->setObjectId((int)$object->getId())
             ->setAdherentId($member_id)
-            ->setState(LendRent::STATE_RESERVED)
+            ->setState($state)
             ->setDateBegin($begin . ' 00:00:00')
             ->setDateForecast($end);
         $this->inTransaction(function () use ($rent): void {
@@ -292,7 +464,25 @@ class LendService
     }
 
     /**
-     * Can current user cancel a reservation?
+     * Refuse to borrow or reserve directly what must be requested
+     *
+     * @param LendObject $object Object
+     *
+     * @throws LendException
+     */
+    private function refuseUnrequested(LendObject $object): void
+    {
+        if ($this->mustRequest()) {
+            $this->refuse(
+                'Trying to borrow or reserve an object without asking staff!',
+                $object,
+                _T("Staff have to accept your request first.", "objectslend")
+            );
+        }
+    }
+
+    /**
+     * Can current user cancel a reservation, or a request?
      *
      * Staff lending objects can cancel any; members their own ones.
      *
@@ -300,7 +490,7 @@ class LendService
      */
     public function canCancel(LendRent $rent): bool
     {
-        return $rent->isReserved()
+        return ($rent->isReserved() || $rent->isRequested())
             && (
                 $this->isManager()
                 || ($rent->getAdherentId() !== null && $this->login->id == $rent->getAdherentId())
