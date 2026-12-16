@@ -129,7 +129,7 @@ class CsvController extends GaletteRoutingTestCase
         $member = $this->getMemberOne();
         $category = new LendCategory($this->zdb);
         $category->setName('Tools');
-        $category->setActive(true);
+        $category->setActive(active: true);
         $category->store();
 
         $drill = $this->object('Drill', (int)$category->getId());
@@ -184,7 +184,7 @@ class CsvController extends GaletteRoutingTestCase
         $member = $this->getMemberOne();
         $category = new LendCategory($this->zdb);
         $category->setName('Tools');
-        $category->setActive(true);
+        $category->setActive(active: true);
         $category->store();
 
         $drill = $this->object('Drill', (int)$category->getId());
