@@ -281,8 +281,10 @@ class Rents
      *
      * @param int    $object_id Object ID
      * @param string $comments  Comment added to the one of closed rents
+     *
+     * @return LendRent[] Closed rents
      */
-    public function closeAllForObject(int $object_id, string $comments): void
+    public function closeAllForObject(int $object_id, string $comments): array
     {
         $select = $this->zdb->select(LEND_PREFIX . LendRent::TABLE)
             ->where(
@@ -292,6 +294,7 @@ class Rents
                 ]
             );
 
+        $closed = [];
         foreach ($this->zdb->execute($select) as $row) {
             $rent = new LendRent($this->zdb, $row);
             $rent
@@ -301,6 +304,9 @@ class Rents
                 $rent->setComments(trim($rent->getComments() . "\n" . $comments));
             }
             $rent->store();
+            $closed[] = $rent;
         }
+
+        return $closed;
     }
 }
