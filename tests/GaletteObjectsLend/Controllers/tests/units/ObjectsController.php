@@ -1527,6 +1527,72 @@ class ObjectsController extends GaletteRoutingTestCase
     }
 
     /**
+     * Categories are chips above the list, one click to filter
+     */
+    public function testCategoryChips(): void
+    {
+        $list = fn(array $args = []) => (string)$this->app->handle(
+            $this->createRequest(route_name: 'objectslend_objects', route_args: $args)
+        )->getBody();
+        $chip_url = fn(int $id) => $this->routeparser->urlFor(
+            'objectslend_objects',
+            ['option' => 'category', 'value' => (string)$id]
+        );
+
+        $categories = [];
+        foreach (['Tools', 'Games'] as $name) {
+            $category = new \GaletteObjectsLend\Entity\LendCategory($this->zdb);
+            $category->setName($name);
+            $category->store();
+            $categories[$name] = $category;
+        }
+        $tools = (int)$categories['Tools']->getId();
+        $games = (int)$categories['Games']->getId();
+
+        try {
+            $this->logSuperAdmin();
+            //no chips while a single category holds objects
+            $object = new LendObject($this->zdb, $this->object_id);
+            $object->setCategoryId($tools);
+            $object->store();
+            $this->assertStringNotContainsString('id="category_chips"', $list());
+
+            $other = new LendObject($this->zdb);
+            $other->setName('Board game');
+            $other->setCategoryId($games);
+            $other->store();
+
+            $body = $list();
+            $this->assertStringContainsString('id="category_chips"', $body);
+            $this->assertStringNotContainsString('name="category_filter"', $body);
+            $this->assertMatchesRegularExpression('#href="' . preg_quote($chip_url(0), '#') . '" class="ui blue label" aria-current="true"#', $body);
+            $this->assertStringContainsString('href="' . $chip_url($tools) . '" class="ui basic image label"', $body);
+            $this->assertStringContainsString('(1 object)', $body);
+            $this->assertStringContainsString('Board game', $body);
+
+            $body = $list(['option' => 'category', 'value' => (string)$games]);
+            $this->assertSame($games, $this->session->plugin_objectslend_objects_filter->category_filter);
+            $this->assertStringContainsString('href="' . $chip_url($games) . '" class="ui blue image label" aria-current="true"', $body);
+            $this->assertStringContainsString('href="' . $chip_url(0) . '" class="ui basic label"', $body);
+            //other categories are still offered
+            $this->assertStringContainsString('href="' . $chip_url($tools) . '"', $body);
+            $this->assertStringContainsString('Board game', $body);
+            $this->assertStringNotContainsString('Test object', $body);
+
+            $list(['option' => 'category', 'value' => '0']);
+            $this->assertNull($this->session->plugin_objectslend_objects_filter->category_filter);
+        } finally {
+            $update = $this->zdb->update(LEND_PREFIX . LendObject::TABLE);
+            $update->set([\GaletteObjectsLend\Entity\LendCategory::PK => null]);
+            $this->zdb->execute($update);
+            foreach ($categories as $category) {
+                $category->delete();
+            }
+        }
+        $this->expectNoLogEntry();
+    }
+
+    /**
      * Object page shows details, days taken and history to staff
      */
     public function testObjectPage(): void
