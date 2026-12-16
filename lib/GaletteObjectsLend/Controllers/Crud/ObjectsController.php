@@ -24,6 +24,7 @@ use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\LendPreferences;
 use GaletteObjectsLend\LendException;
 use GaletteObjectsLend\LendService;
+use GaletteObjectsLend\Notifier;
 use Galette\Controllers\Crud\AbstractPluginController;
 use Galette\Entity\Adherent;
 use Galette\Entity\Contribution;
@@ -316,13 +317,14 @@ class ObjectsController extends AbstractPluginController
      *
      * @param Request  $request  PSR Request
      * @param Response $response PSR Response
+     * @param Notifier $notifier Emails to borrowers
      * @param int      $id       Object id
      */
     #[Route(
         name: 'objectslend_object',
         pattern: '/object/{id:\d+}'
     )]
-    public function show(Request $request, Response $response, int $id): Response
+    public function show(Request $request, Response $response, Notifier $notifier, int $id): Response
     {
         $lendsprefs = new LendPreferences($this->preferences);
         $service = $this->getLendService($lendsprefs);
@@ -352,7 +354,12 @@ class ObjectsController extends AbstractPluginController
             'can_give_back' => $service->isLent($object) && $service->canGiveBack($object),
             //who borrowed and reserved objects is for staff only
             'can_lend' => $can_lend,
-            'rents' => $can_lend ? (new Rents($this->zdb))->getForObject($id) : []
+            'rents' => $can_lend ? (new Rents($this->zdb))->getForObject($id) : [],
+            //staff may tell the borrower of a late object
+            'late_rent' => $can_lend && $object->isOverdue() && $object->getRentId() !== null
+                ? new LendRent($this->zdb, $object->getRentId())
+                : null,
+            'can_notify' => $notifier->isEnabled()
         ];
 
         // display page
@@ -868,6 +875,7 @@ class ObjectsController extends AbstractPluginController
      *
      * @param Request  $request  PSR Request
      * @param Response $response PSR Response
+     * @param Notifier $notifier Emails to borrowers
      * @param int      $id       Objects ID
      */
     #[Route(
@@ -875,7 +883,7 @@ class ObjectsController extends AbstractPluginController
         pattern: '/object/take/{id:\d+}',
         methods: 'POST'
     )]
-    public function doTake(Request $request, Response $response, int $id): Response
+    public function doTake(Request $request, Response $response, Notifier $notifier, int $id): Response
     {
         $post = $request->getParsedBody();
 
@@ -931,6 +939,7 @@ class ObjectsController extends AbstractPluginController
                     $rent->getDateForecast()
                 )
             );
+            $this->flashNotified($notifier->notify(Notifier::TEXT_RESERVED, $rent, $object));
             return $this->lendResponse($request, $response);
         }
 
@@ -974,7 +983,65 @@ class ObjectsController extends AbstractPluginController
             )
         );
 
+        $object = $service->getObject($id);
+        if ($object->getRentId() !== null) {
+            $this->flashNotified(
+                $notifier->notify(Notifier::TEXT_TAKEN, new LendRent($this->zdb, $object->getRentId()), $object)
+            );
+        }
+
         return $this->lendResponse($request, $response);
+    }
+
+    /**
+     * Tell an email has been sent to the borrower
+     *
+     * @param bool $sent Whether it has been
+     */
+    private function flashNotified(bool $sent): void
+    {
+        if ($sent) {
+            $this->flash->addMessage(
+                'success_detected',
+                _T("An email has been sent to the borrower.", "objectslend")
+            );
+        }
+    }
+
+    /**
+     * Tell the borrower of a late object, now
+     *
+     * @param Response $response PSR Response
+     * @param Notifier $notifier Emails to borrowers
+     * @param int      $id       Object ID
+     */
+    #[Route(
+        name: 'objectslend_object_donotify',
+        pattern: '/object/notify/{id:\d+}',
+        methods: 'POST'
+    )]
+    public function doNotify(Response $response, Notifier $notifier, int $id): Response
+    {
+        $object = $this->getLendService()->getObject($id);
+        if (
+            $object->isOverdue()
+            && $object->getRentId() !== null
+            && $notifier->notifyOverdue(new LendRent($this->zdb, $object->getRentId()))
+        ) {
+            $this->flash->addMessage(
+                'success_detected',
+                _T("A late return notice has been sent to the borrower.", "objectslend")
+            );
+        } else {
+            $this->flash->addMessage(
+                'error_detected',
+                _T("The late return notice has not been sent.", "objectslend")
+            );
+        }
+
+        return $response
+            ->withStatus(302)
+            ->withHeader('Location', $this->routeparser->urlFor('objectslend_object', ['id' => (string)$id]));
     }
 
     /**
