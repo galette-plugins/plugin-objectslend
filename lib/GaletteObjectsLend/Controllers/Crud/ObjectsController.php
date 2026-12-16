@@ -30,6 +30,7 @@ use Galette\Controllers\Crud\AbstractPluginController;
 use Galette\Entity\Adherent;
 use Galette\Entity\Contribution;
 use Galette\Repository\Members;
+use Galette\Util\QrCode;
 use Slim\Psr7\Request;
 use Slim\Psr7\Response;
 use Throwable;
@@ -360,6 +361,7 @@ class ObjectsController extends AbstractPluginController
         $can_lend = $this->accessControl->can('objectslend:lend');
         $calendar = $service->getCalendar($object, $this->i18n->getLongID(noutf: true));
         $month = $calendar->getFirstMonth($request->getQueryParams()['month'] ?? null);
+        $url = $this->getObjectUrl($object);
         $params = [
             'page_title' => $object->getName(),
             'object' => $object,
@@ -387,6 +389,12 @@ class ObjectsController extends AbstractPluginController
                 )
                 : null,
             'busy_periods' => $service->getBusyPeriods($object),
+            //as on the object card in PDF, to open the page from a label on the object
+            'qrcode' => new QrCode(
+                data: $url,
+                label: $object->getName(),
+                url: $url
+            ),
             'calendar' => [
                 'months' => $calendar->getMonths($month),
                 'weekdays' => $calendar->getWeekDays(),
@@ -755,6 +763,17 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Absolute URL of an object page
+     *
+     * @param LendObject $object Object
+     */
+    private function getObjectUrl(LendObject $object): string
+    {
+        return $this->preferences->getURL()
+            . $this->routeparser->urlFor('objectslend_object', ['id' => (string)$object->getId()]);
+    }
+
+    /**
      * Objects lends lend page
      *
      * @param Request  $request  PSR Request
@@ -781,6 +800,8 @@ class ObjectsController extends AbstractPluginController
             'olendsprefs'   => $lendsprefs,
             'terms'         => $lendsprefs->getTerms(),
             'ajax'          => $this->isAjax($request),
+            //who borrowed the object is for staff only
+            'can_lend'      => $this->accessControl->can('objectslend:lend'),
             'takeorgive'    => $action,
             'adh_selected'  => ($this->login->isSuperadmin() ? null : $this->login->id),
             'contribution'  => $this->factory->make(Contribution::class)
