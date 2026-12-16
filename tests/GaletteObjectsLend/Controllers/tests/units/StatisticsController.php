@@ -179,11 +179,9 @@ class StatisticsController extends GaletteRoutingTestCase
         $this->assertSame(200, $response->getStatusCode());
         $body = (string)$response->getBody();
         $this->assertStringContainsString('Lend statistics', $body);
-        $this->assertStringContainsString('aria-current="page"', $body);
-        $this->assertStringContainsString(
-            'href="' . $this->routeparser->urlFor('objectslend_statistics', ['period' => (string)$old_year]) . '"',
-            $body
-        );
+        $this->assertMatchesRegularExpression('/<option value="last" selected="selected">Last twelve months<\/option>/', $body);
+        $this->assertStringContainsString('<option value="' . $old_year . '">' . $old_year . '</option>', $body);
+        $this->assertStringContainsString('id="timeline_chart"', $body);
         $this->assertStringContainsString('id="top_objects"', $body);
         $this->assertStringContainsString('2 objects were not borrowed', $body);
         $this->assertStringContainsString('No category', $body);
@@ -199,7 +197,34 @@ class StatisticsController extends GaletteRoutingTestCase
         //unknown years fall back on the last twelve months
         $body = (string)$this->getPage('1999')->getBody();
         $this->assertStringContainsString('Last twelve months', $body);
-        $this->assertMatchesRegularExpression('/class="active item" aria-current="page">\s*Last twelve months/', $body);
+        $this->assertStringContainsString('<option value="last" selected="selected">', $body);
+    }
+
+    /**
+     * The search form shows the period chosen, or the last twelve months
+     */
+    public function testFilter(): void
+    {
+        $this->logSuperAdmin();
+        $year = date('Y');
+        $this->object('Drill');
+
+        $request = $this->createRequest(route_name: 'objectslend_filter_statistics', method: 'POST')
+            ->withParsedBody(['period' => $year]);
+        $response = $this->app->handle($request);
+        $this->assertSame(301, $response->getStatusCode());
+        $this->assertSame(
+            $this->routeparser->urlFor('objectslend_statistics', ['period' => $year]),
+            $response->getHeaderLine('Location')
+        );
+
+        $request = $this->createRequest(route_name: 'objectslend_filter_statistics', method: 'POST')
+            ->withParsedBody(['period' => '../1999']);
+        $response = $this->app->handle($request);
+        $this->assertSame(
+            $this->routeparser->urlFor('objectslend_statistics', ['period' => 'last']),
+            $response->getHeaderLine('Location')
+        );
     }
 
     /**
