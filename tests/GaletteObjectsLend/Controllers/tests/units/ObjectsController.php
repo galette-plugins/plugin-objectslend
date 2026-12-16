@@ -1160,18 +1160,11 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('1 object has not been returned on time', $body);
         $this->assertStringContainsString('<span class="ui red label">Overdue</span>', $body);
         $this->assertStringContainsString('Overdue borrowings (1)', $body);
-        $overdue_url = $this->routeparser->urlFor(
-            'objectslend_objects',
-            ['option' => 'availability', 'value' => (string)\GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE]
-        );
+        $overdue_url = $this->routeparser->urlFor('objectslend_objects_overdue');
         $this->assertStringContainsString('href="' . $overdue_url . '"', $body);
 
         //menu link filters the list, the warning is no longer needed
-        $request = $this->createRequest(
-            route_name: 'objectslend_objects',
-            route_args: ['option' => 'availability', 'value' => (string)\GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE]
-        );
-        $body = (string)$this->app->handle($request)->getBody();
+        $body = (string)$this->app->handle($this->createRequest(route_name: 'objectslend_objects_overdue'))->getBody();
         $this->assertSame(
             \GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE,
             $this->session->plugin_objectslend_objects_filter->availability_filter

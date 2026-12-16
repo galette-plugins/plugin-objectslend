@@ -238,6 +238,22 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Objects not returned on time, from their own menu entry
+     *
+     * @param Request  $request  PSR Request
+     * @param Response $response PSR Response
+     */
+    #[Route(
+        name: 'objectslend_objects_overdue',
+        pattern: '/objects/overdue'
+    )]
+    public function overdue(Request $request, Response $response): Response
+    {
+        //a route of its own, or the objects list menu entry would be highlighted as well
+        return $this->list(request: $request, response: $response, option: 'availability', value: Objects::AVAILABILITY_OVERDUE);
+    }
+
+    /**
      * Filtering
      *
      * @param Request  $request  PSR Request

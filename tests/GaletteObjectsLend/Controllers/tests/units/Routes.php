@@ -71,6 +71,7 @@ class Routes extends GaletteRoutingTestCase
             'objectslend_reservation_docancel',
             'objectslend_objects_print',
             'objectslend_objects_export',
+            'objectslend_objects_overdue',
             'objectslend_object_print',
             'objectslend_object',
             'objectslend_objects_display',
