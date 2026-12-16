@@ -1020,7 +1020,12 @@ class ObjectsController extends GaletteRoutingTestCase
         $test_response = $this->app->handle($this->lendPageRequest('take'));
         $this->assertSame(200, $test_response->getStatusCode());
         $body = (string)$test_response->getBody();
-        $this->assertStringContainsString('Already taken', $body);
+        //taken days are greyed out on the calendar
+        $this->assertStringContainsString('id="lend_range"', $body);
+        $this->assertStringContainsString(
+            htmlspecialchars('"' . (new \DateTime('+3 days'))->format('Y-m-d') . '":"borrowed"'),
+            $body
+        );
         $this->assertStringContainsString('Reserve object', $body);
         $this->assertMatchesRegularExpression(
             '/id="date_begin"[^>]*value="' . preg_quote((new \DateTime('+4 days'))->format('Y-m-d'), '/') . '"/',
@@ -1341,12 +1346,11 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('id="calendar_' . $month . '"', $page(['month' => '2001-01']));
         $this->assertStringContainsString('id="calendar_' . $month . '"', $page(['month' => 'nonsense']));
 
-        //taken days cannot be chosen on the borrow page
+        //taken days, with their state, cannot be chosen on the borrow page calendar
         $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
-        $this->assertStringContainsString('id="calendar_' . $month . '"', $body);
-        $this->assertStringNotContainsString('id="calendar_next"', $body);
+        $this->assertStringContainsString('id="lend_range"', $body);
         $this->assertStringContainsString(
-            'data-busy-days="' . htmlspecialchars(json_encode([$raw(2), $raw(3)]) ?: '') . '"',
+            'data-busy-days="' . htmlspecialchars(json_encode([$raw(2) => 'reserved', $raw(3) => 'reserved']) ?: '') . '"',
             $body
         );
     }
@@ -1395,7 +1399,7 @@ class ObjectsController extends GaletteRoutingTestCase
 
         //borrow page proposes days right after
         $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
-        $this->assertStringContainsString('Already taken', $body);
+        $this->assertStringContainsString(htmlspecialchars('"' . date('Y-m-d', strtotime('+2 days')) . '":"reserved"'), $body);
         $this->assertMatchesRegularExpression(
             '/id="date_begin"[^>]*value="' . preg_quote($this->localDay(0), '/') . '"/',
             $body
@@ -1412,7 +1416,7 @@ class ObjectsController extends GaletteRoutingTestCase
             sprintf('Reserved from %1$s to %2$s', $this->localDay(0), $this->localDay(3)),
             $body
         );
-        $this->assertStringNotContainsString('Already taken', $body);
+        $this->assertStringContainsString('data-busy-days="{}"', $body);
 
         $test_response = $this->app->handle(
             $this->takeRequest(['date_begin' => $this->localDay(0), 'expected_return' => $this->localDay(3)])
