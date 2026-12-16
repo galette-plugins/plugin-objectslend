@@ -69,10 +69,24 @@
                                 </div>
                             {% endif %}
 
+                            <div class="unstackable two fields">
+                                {% include "components/forms/date.html.twig" with {
+                                    id: 'date_begin',
+                                    value: date_begin,
+                                    label: _T("First day", "objectslend")
+                                } %}
+
+                                {% include "components/forms/date.html.twig" with {
+                                    id: 'expected_return',
+                                    value: date_forecast,
+                                    label: _T("Day of return", "objectslend")
+                                } %}
+                            </div>
+
                             {# filled by objectslend.js #}
                             <div class="field">
-                                <label id="lend_range_label">{{ _T("Borrowing dates", "objectslend") }}</label>
-                                <p id="lend_range_help">{{ _T("Click the first day, then the day of return, or type them below.", "objectslend") }}</p>
+                                <label id="lend_range_label" class="visually-hidden">{{ _T("Borrowing dates", "objectslend") }}</label>
+                                <p id="lend_range_help">{{ _T("Or choose them on the calendar: click the first day, then the day of return.", "objectslend") }}</p>
                                 <div
                                     class="ui calendar"
                                     id="lend_range"
@@ -90,20 +104,6 @@
                                     <div class="item"><span class="ui blue empty circular label"></span> {{ _T("Reserved", "objectslend") }}</div>
                                     <div class="item"><span class="ui yellow empty circular label"></span> {{ _T("Awaiting acceptance", "objectslend") }}</div>
                                 </div>
-                            </div>
-
-                            <div class="unstackable two fields">
-                                {% include "components/forms/date.html.twig" with {
-                                    id: 'date_begin',
-                                    value: date_begin,
-                                    label: _T("First day", "objectslend")
-                                } %}
-
-                                {% include "components/forms/date.html.twig" with {
-                                    id: 'expected_return',
-                                    value: date_forecast,
-                                    label: _T("Day of return", "objectslend")
-                                } %}
                             </div>
 
                             {% if object.getRentPrice() > 0 %}
