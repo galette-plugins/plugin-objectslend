@@ -70,6 +70,7 @@ class Routes extends GaletteRoutingTestCase
             'objectslend_remove_objects',
             'objectslend_reservation_docancel',
             'objectslend_objects_print',
+            'objectslend_objects_export',
             'objectslend_object_print',
             'objectslend_object',
             'objectslend_objects_display',
@@ -82,6 +83,7 @@ class Routes extends GaletteRoutingTestCase
             'objectslend_request_dodecline',
             'objectslend_member_borrowings',
             'objectslend_statistics',
+            'objectslend_borrowings_export',
         ];
         sort($expected);
         sort($names);
