@@ -114,7 +114,7 @@ class StatisticsController extends GaletteRoutingTestCase
         $member_id = (int)$this->getMemberOne()->id;
         $category = new LendCategory($this->zdb);
         $category->setName('Tools');
-        $category->setActive(true);
+        $category->setActive(active: true);
         $category->store();
 
         $drill = $this->object('Drill', (int)$category->getId());
