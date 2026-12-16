@@ -5,7 +5,8 @@
 --
 
 -- Statuses mixed up storage locations, borrow durations and objects condition.
--- In stock statuses become locations, but a single one is no location at all.
+-- In stock statuses some rent used become locations, but a single one is no location at all;
+-- unused ones, like examples installed with the plugin, are left out.
 CREATE TABLE galette_lend_locations (
   location_id int(10) unsigned NOT NULL AUTO_INCREMENT,
   name varchar(100) NOT NULL,
@@ -14,8 +15,14 @@ CREATE TABLE galette_lend_locations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 INSERT INTO galette_lend_locations (location_id, name, is_active)
-  SELECT status_id, status_text, is_active FROM galette_lend_status
-  WHERE in_stock = 1 AND (SELECT COUNT(*) FROM (SELECT status_id FROM galette_lend_status WHERE in_stock = 1) AS stock) > 1;
+  SELECT s.status_id, s.status_text, s.is_active FROM galette_lend_status s
+  WHERE s.in_stock = 1
+    AND EXISTS (SELECT 1 FROM galette_lend_rents r WHERE r.status_id = s.status_id)
+    AND (SELECT COUNT(*) FROM (
+      SELECT u.status_id FROM galette_lend_status u
+      WHERE u.in_stock = 1
+        AND EXISTS (SELECT 1 FROM galette_lend_rents r WHERE r.status_id = u.status_id)
+    ) AS stock) > 1;
 
 ALTER TABLE galette_lend_objects ADD location_id int(10) unsigned NULL DEFAULT NULL;
 ALTER TABLE galette_lend_objects ADD in_maintenance tinyint(1) NOT NULL DEFAULT 0;
