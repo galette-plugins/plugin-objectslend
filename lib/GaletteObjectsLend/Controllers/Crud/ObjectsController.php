@@ -132,7 +132,7 @@ class ObjectsController extends AbstractPluginController
      */
     #[Route(
         name: 'objectslend_objects',
-        pattern: '/objects[/{option:page|order|category}/{value:\d+}]'
+        pattern: '/objects[/{option:page|order|category|availability}/{value:\d+}]'
     )]
     public function list(Request $request, Response $response, ?string $option = null, int|string|null $value = null): Response
     {
@@ -152,6 +152,9 @@ class ObjectsController extends AbstractPluginController
                         $value = null;
                     }
                     $filters->category_filter = $value;
+                    break;
+                case 'availability':
+                    $filters->availability_filter = $value == 0 ? null : $value;
                     break;
             }
         }
@@ -201,7 +204,8 @@ class ObjectsController extends AbstractPluginController
                 'olendsprefs' => $lendsprefs,
                 'time' => time(),
                 'module_id' => $this->getModuleId(),
-                'categories' => $categories_list
+                'categories' => $categories_list,
+                'nb_overdue' => $this->accessControl->can('objectslend:lend') ? $objects->countOverdue() : 0
             ]
         );
         return $response;
@@ -238,6 +242,10 @@ class ObjectsController extends AbstractPluginController
             //category, empty for all
             if (isset($post['category_filter'])) {
                 $filters->category_filter = $post['category_filter'] === '' ? null : $post['category_filter'];
+            }
+            //availability, empty for all
+            if (isset($post['availability_filter'])) {
+                $filters->availability_filter = $post['availability_filter'] === '' ? null : $post['availability_filter'];
             }
             //activity to filter
             if (isset($post['active_filter'])) {
