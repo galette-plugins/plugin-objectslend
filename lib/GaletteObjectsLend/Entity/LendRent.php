@@ -40,7 +40,9 @@ class LendRent
         'date_end' => 'datetime',
         'adherent_id' => 'integer',
         'comments' => 'text',
-        'state' => 'integer'
+        'state' => 'integer',
+        'date_reminder' => 'date',
+        'date_overdue_notice' => 'date'
     ];
     private ?int $rent_id = null;
     private ?int $object_id = null;
@@ -50,6 +52,8 @@ class LendRent
     private ?int $adherent_id = null;
     private string $comments = '';
     private int $state = self::STATE_ONGOING;
+    private ?string $date_reminder = null;
+    private ?string $date_overdue_notice = null;
 
     //from joined tables
     private string $nom_adh = '';
@@ -93,6 +97,8 @@ class LendRent
         $this->adherent_id = $r['adherent_id'] !== null ? (int)$r['adherent_id'] : null;
         $this->comments = (string)$r['comments'];
         $this->state = (int)($r['state'] ?? self::STATE_ONGOING);
+        $this->date_reminder = isset($r['date_reminder']) ? (string)$r['date_reminder'] : null;
+        $this->date_overdue_notice = isset($r['date_overdue_notice']) ? (string)$r['date_overdue_notice'] : null;
 
         if (isset($r['nom_adh'])) {
             $this->nom_adh = (string)$r['nom_adh'];
@@ -162,6 +168,48 @@ class LendRent
             }
             throw $e;
         }
+    }
+
+    /**
+     * Get day the borrower was reminded of the expected return
+     *
+     * @return ?string Raw date
+     */
+    public function getDateReminder(): ?string
+    {
+        return $this->date_reminder;
+    }
+
+    /**
+     * Set day the borrower was reminded of the expected return
+     *
+     * @param ?string $date Raw date
+     */
+    public function setDateReminder(?string $date): self
+    {
+        $this->date_reminder = $date;
+        return $this;
+    }
+
+    /**
+     * Get day the borrower was last told the object is late
+     *
+     * @return ?string Raw date
+     */
+    public function getDateOverdueNotice(): ?string
+    {
+        return $this->date_overdue_notice;
+    }
+
+    /**
+     * Set day the borrower was last told the object is late
+     *
+     * @param ?string $date Raw date
+     */
+    public function setDateOverdueNotice(?string $date): self
+    {
+        $this->date_overdue_notice = $date;
+        return $this;
     }
 
     /**
