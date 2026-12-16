@@ -158,7 +158,7 @@
         <div class="ui warning icon message">
             <i class="clock outline icon" aria-hidden="true"></i>
             <div class="content">
-                <a href="{{ url_for("objectslend_objects", {"option": "availability", "value": overdue}) }}">
+                <a href="{{ url_for("objectslend_objects_overdue") }}">
                     {{ _Tn("%1$d object has not been returned on time", "%1$d objects have not been returned on time", nb_overdue, "objectslend")|format(nb_overdue) }}
                 </a>
             </div>

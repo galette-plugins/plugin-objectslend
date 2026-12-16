@@ -131,8 +131,7 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
                     ? sprintf(_T("Overdue borrowings (%1\$d)", "objectslend"), $nb_overdue)
                     : _T("Overdue borrowings", "objectslend"),
                 'route' => [
-                    'name' => 'objectslend_objects',
-                    'args' => ['option' => 'availability', 'value' => Objects::AVAILABILITY_OVERDUE]
+                    'name' => 'objectslend_objects_overdue'
                 ]
             ];
 

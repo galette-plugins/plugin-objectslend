@@ -57,7 +57,7 @@
             </div>
             <div class="{% if nb_overdue > 0 %}red {% endif %}statistic">
                 <div class="value">
-                    <a href="{{ url_for("objectslend_objects", {"option": "availability", "value": constant("GaletteObjectsLend\\Repository\\Objects::AVAILABILITY_OVERDUE")}) }}">{{ nb_overdue }}</a>
+                    <a href="{{ url_for("objectslend_objects_overdue") }}">{{ nb_overdue }}</a>
                 </div>
                 <div class="label">{{ _T("Overdue now", "objectslend") }}</div>
             </div>
