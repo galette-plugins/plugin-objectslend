@@ -1603,6 +1603,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('Test object', $body);
         $this->assertStringContainsString('id="busy_periods"', $body);
         $this->assertStringContainsString('id="object_history"', $body);
+        $this->assertStringContainsString('id="object_statistics"', $body);
         $this->assertStringContainsString('by ' . $member_two_name . ' since ', $body);
         $this->assertStringContainsString($return_url, $body);
         $this->assertStringContainsString('Reserve for later', $body);
@@ -1615,6 +1616,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('id="busy_periods"', $body);
         $this->assertStringNotContainsString($member_two_name, $body);
         $this->assertStringNotContainsString('id="object_history"', $body);
+        $this->assertStringNotContainsString('id="object_statistics"', $body);
         $this->assertStringNotContainsString($return_url, $body);
         $this->assertStringContainsString($take_url, $body);
         $this->assertStringContainsString('Reserve for later', $body);

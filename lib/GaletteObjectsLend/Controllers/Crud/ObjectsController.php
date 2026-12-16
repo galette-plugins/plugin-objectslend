@@ -17,6 +17,7 @@ use GaletteObjectsLend\Filters\CategoriesList;
 use GaletteObjectsLend\Filters\ObjectsList;
 use GaletteObjectsLend\Repository\Categories;
 use GaletteObjectsLend\Repository\Objects;
+use GaletteObjectsLend\Statistics;
 use GaletteObjectsLend\Repository\Rents;
 use GaletteObjectsLend\Entity\LendLocation;
 use GaletteObjectsLend\Entity\LendObject;
@@ -376,6 +377,15 @@ class ObjectsController extends AbstractPluginController
                 ? new LendRent($this->zdb, $object->getRentId())
                 : null,
             'can_notify' => $notifier->isEnabled(),
+            //how much the object is used, as on the statistics page
+            'statistics' => $can_lend
+                ? Statistics::load(
+                    zdb: $this->zdb,
+                    period: Statistics::LAST_MONTHS,
+                    locale: $this->i18n->getLongID(noutf: true),
+                    object: $id
+                )
+                : null,
             'busy_periods' => $service->getBusyPeriods($object),
             'calendar' => [
                 'months' => $calendar->getMonths($month),

@@ -107,6 +107,43 @@ class StatisticsController extends GaletteRoutingTestCase
     }
 
     /**
+     * Statistics of a single object, for its own page
+     */
+    public function testLoadOneObject(): void
+    {
+        $member_id = (int)$this->getMemberOne()->id;
+        $drill = $this->object('Drill');
+        $chess = $this->object('Chess');
+        $this->rent(
+            object_id: $drill,
+            member_id: $member_id,
+            begin: date('Y-m-d', (int)strtotime('-20 days')),
+            forecast: date('Y-m-d', (int)strtotime('-18 days')),
+            end: date('Y-m-d', (int)strtotime('-15 days'))
+        );
+        $this->rent(
+            object_id: $chess,
+            member_id: $member_id,
+            begin: date('Y-m-d', (int)strtotime('-5 days')),
+            forecast: date('Y-m-d', (int)strtotime('+1 day'))
+        );
+
+        $all = \GaletteObjectsLend\Statistics::load(zdb: $this->zdb, period: \GaletteObjectsLend\Statistics::LAST_MONTHS, locale: 'en_US');
+        $this->assertSame(2, $all->getBorrowings());
+
+        $one = \GaletteObjectsLend\Statistics::load(
+            zdb: $this->zdb,
+            period: \GaletteObjectsLend\Statistics::LAST_MONTHS,
+            locale: 'en_US',
+            object: $drill
+        );
+        $this->assertSame(1, $one->getBorrowings());
+        $this->assertSame(1, $one->getLate());
+        $this->assertSame(100, $one->getLateRate());
+        $this->assertSame(['Drill'], array_column($one->getTopObjects(), 'name'));
+    }
+
+    /**
      * Staff see borrowings, most borrowed objects and categories of a period
      */
     public function testStatistics(): void
