@@ -10,13 +10,15 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend;
 
-use DateTimeImmutable;
 use Galette\Core\Db;
 use GaletteObjectsLend\Entity\LendCategory;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 use IntlDateFormatter;
 use Laminas\Db\Sql\Expression;
+use Safe\DateTimeImmutable;
+
+use function Safe\preg_match;
 
 /**
  * Lend statistics over a period

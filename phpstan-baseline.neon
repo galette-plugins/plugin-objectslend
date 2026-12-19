@@ -1,25 +1,25 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Class DateTime is unsafe to use\. Its methods can return FALSE instead of throwing an exception\. Please add ''use Safe\\DateTime;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
-			identifier: theCodingMachineSafe.class
-			count: 1
-			path: lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php
-
-		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:doEdit\(\)" is 21, keep it under 15$#'
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:doEdit\(\)" is 20, keep it under 15$#'
 			identifier: complexity.functionLike
 			count: 1
 			path: lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php
 
 		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:filter\(\)" is 18, keep it under 15$#'
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:doTake\(\)" is 18, keep it under 15$#'
 			identifier: complexity.functionLike
 			count: 1
 			path: lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php
 
 		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:lend\(\)" is 16, keep it under 15$#'
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:filter\(\)" is 23, keep it under 15$#'
+			identifier: complexity.functionLike
+			count: 1
+			path: lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php
+
+		-
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\Controllers\\Crud\\ObjectsController\:\:lend\(\)" is 31, keep it under 15$#'
 			identifier: complexity.functionLike
 			count: 1
 			path: lib/GaletteObjectsLend/Controllers/Crud/ObjectsController.php
@@ -37,7 +37,7 @@ parameters:
 			path: lib/GaletteObjectsLend/Entity/LendObject.php
 
 		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\Entity\\LendObject\:\:loadFromRS\(\)" is 23, keep it under 15$#'
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\Entity\\LendObject\:\:loadFromRS\(\)" is 24, keep it under 15$#'
 			identifier: complexity.functionLike
 			count: 1
 			path: lib/GaletteObjectsLend/Entity/LendObject.php
@@ -55,6 +55,12 @@ parameters:
 			path: lib/GaletteObjectsLend/Entity/LendRent.php
 
 		-
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\Entity\\LendRent\:\:store\(\)" is 17, keep it under 15$#'
+			identifier: complexity.functionLike
+			count: 1
+			path: lib/GaletteObjectsLend/Entity/LendRent.php
+
+		-
 			message: '#^Function preg_replace is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\preg_replace;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
 			identifier: theCodingMachineSafe.function
 			count: 1
@@ -67,13 +73,13 @@ parameters:
 			path: lib/GaletteObjectsLend/Filters/ObjectsList.php
 
 		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\IO\\PdfObject\:\:drawCard\(\)" is 28, keep it under 15$#'
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\IO\\PdfObject\:\:drawCard\(\)" is 31, keep it under 15$#'
 			identifier: complexity.functionLike
 			count: 1
 			path: lib/GaletteObjectsLend/IO/PdfObject.php
 
 		-
-			message: '#^Cognitive complexity for "GaletteObjectsLend\\IO\\PdfObjects\:\:drawList\(\)" is 30, keep it under 15$#'
+			message: '#^Cognitive complexity for "GaletteObjectsLend\\IO\\PdfObjects\:\:drawList\(\)" is 31, keep it under 15$#'
 			identifier: complexity.functionLike
 			count: 1
 			path: lib/GaletteObjectsLend/IO/PdfObjects.php
@@ -95,12 +101,6 @@ parameters:
 			identifier: theCodingMachineSafe.function
 			count: 1
 			path: lib/GaletteObjectsLend/SampleData.php
-
-		-
-			message: '#^Class DateTime is unsafe to use\. Its methods can return FALSE instead of throwing an exception\. Please add ''use Safe\\DateTime;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
-			identifier: theCodingMachineSafe.class
-			count: 2
-			path: tests/GaletteObjectsLend/Controllers/tests/units/ObjectsController.php
 
 		-
 			message: '#^Function json_decode is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\json_decode;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
@@ -195,12 +195,6 @@ parameters:
 		-
 			message: '#^Function unlink is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\unlink;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
 			identifier: theCodingMachineSafe.function
-			count: 1
-			path: tests/GaletteObjectsLend/tests/units/SampleData.php
-
-		-
-			message: '#^You should use assertCount\(\$expectedCount, \$variable\) instead of assertSame\(\$expectedCount, \$variable\-\>count\(\)\)\.$#'
-			identifier: phpunit.assertCount
 			count: 1
 			path: tests/GaletteObjectsLend/tests/units/SampleData.php
 

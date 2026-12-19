@@ -20,6 +20,8 @@ use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 use Laminas\Db\Sql\Select;
 
+use function Safe\preg_replace;
+
 /**
  * Objects inventory and borrowings history CSV exports
  *
@@ -189,7 +191,7 @@ class LendCsv extends CsvOut
      */
     private function toText(string $html): string
     {
-        $text = preg_replace('#<br\s*/?>|</(p|li|h\d|blockquote)>#i', "\n", $html) ?? $html;
+        $text = preg_replace('#<br\s*/?>|</(p|li|h\d|blockquote)>#i', "\n", $html);
         return trim(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 

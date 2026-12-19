@@ -15,6 +15,7 @@ use Galette\Core\Preferences;
 use Psr\Http\Message\UploadedFileInterface;
 
 use function Safe\preg_match;
+use function Safe\scandir;
 
 /**
  * Other photos of an object, next to its main one
@@ -181,8 +182,7 @@ class ObjectGallery
         }
 
         $positions = [];
-        $files = scandir($path);
-        foreach ($files !== false ? $files : [] as $file) {
+        foreach (scandir($path) as $file) {
             if (preg_match('/^' . $this->object_id . '-(\d+)\.(jpg|png|gif|webp)$/', $file, $matches) === 1) {
                 $positions[] = (int)$matches[1];
             }

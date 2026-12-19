@@ -15,6 +15,8 @@ use GaletteObjectsLend\Entity\LendCategory;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 
+use function Safe\strtotime;
+
 /**
  * Statistics controller tests
  *

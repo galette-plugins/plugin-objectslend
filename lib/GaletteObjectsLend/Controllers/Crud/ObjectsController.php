@@ -35,6 +35,7 @@ use Galette\Util\QrCode;
 use Slim\Psr7\Request;
 use Slim\Psr7\Response;
 use Throwable;
+use Safe\DateTimeImmutable;
 
 /**
  * Objects controller
@@ -912,12 +913,12 @@ class ObjectsController extends AbstractPluginController
             }
 
             if ($reservation !== null) {
-                $date_begin = new \DateTimeImmutable();
-                $date_forecast = new \DateTimeImmutable($reservation->getRawDateForecast() ?? 'today');
+                $date_begin = new DateTimeImmutable();
+                $date_forecast = new DateTimeImmutable($reservation->getRawDateForecast() ?? 'today');
                 $days = $reservation->getDays();
                 $params['adh_selected'] = $reservation->getAdherentId();
             } else {
-                $date_begin = new \DateTimeImmutable($service->getFirstFreeDay($object, $days));
+                $date_begin = new DateTimeImmutable($service->getFirstFreeDay($object, $days));
                 $date_forecast = $date_begin->modify('+' . ($days - 1) . ' days');
             }
             $params['reservation'] = $reservation;

@@ -17,6 +17,12 @@ use GaletteObjectsLend\Entity\ObjectPicture;
 use GaletteObjectsLend\Repository\Objects;
 use Slim\Psr7\UploadedFile;
 
+use function Safe\copy;
+use function Safe\filesize;
+use function Safe\getimagesizefromstring;
+use function Safe\glob;
+use function Safe\unlink;
+
 /**
  * Objects photos tests
  *
@@ -132,7 +138,7 @@ class ImagesController extends GaletteRoutingTestCase
             )
         );
         $this->assertSame('image/jpeg', $response->getHeaderLine('Content-Type'));
-        $this->assertSame([128, 64], array_slice(getimagesizefromstring((string)$response->getBody()) ?: [], 0, 2));
+        $this->assertSame([128, 64], array_slice(getimagesizefromstring((string)$response->getBody()), 0, 2));
 
         //shown on the object page and in the form
         $object_page = (string)$this->app->handle(

@@ -17,6 +17,8 @@ use GaletteObjectsLend\Entity\LendRent;
 use Laminas\Db\Sql\Expression;
 use Laminas\Db\Sql\Select;
 
+use function Safe\strtotime;
+
 /**
  * Rents repository
  *
@@ -156,8 +158,8 @@ class Rents
     public function getToRemind(): array
     {
         $today = date('Y-m-d');
-        $tomorrow = date('Y-m-d', (int)strtotime('+1 day'));
-        $after = date('Y-m-d', (int)strtotime('+2 days'));
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        $after = date('Y-m-d', strtotime('+2 days'));
 
         $select = $this->zdb->select(LEND_PREFIX . LendRent::TABLE, 'r')
             ->where(['r.state' => LendRent::STATE_ONGOING]);
@@ -197,7 +199,7 @@ class Rents
                 ->isNull('r.date_overdue_notice')
                 ->or->lessThanOrEqualTo(
                     'r.date_overdue_notice',
-                    date('Y-m-d', (int)strtotime('-' . $interval . ' days'))
+                    date('Y-m-d', strtotime('-' . $interval . ' days'))
                 )
             ->unnest();
         $select->order('r.' . LendRent::PK);

@@ -19,6 +19,8 @@ use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\LendPreferences;
 use Symfony\Component\Console\Tester\CommandTester;
 
+use function Safe\strtotime;
+
 /**
  * Emails to borrowers tests
  *

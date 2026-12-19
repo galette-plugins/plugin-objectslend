@@ -19,6 +19,7 @@ use GaletteObjectsLend\LendPreferences;
 use GaletteObjectsLend\LendException;
 use Galette\Events\GaletteEvent;
 use League\Event\EventDispatcher;
+use Safe\DateTimeImmutable;
 
 /**
  * Lend service tests
@@ -431,7 +432,7 @@ class LendService extends GaletteTestCase
      */
     private function day(int $days): string
     {
-        return (new \DateTimeImmutable('today'))->modify(sprintf('%+d days', $days))->format('Y-m-d');
+        return (new DateTimeImmutable('today'))->modify(sprintf('%+d days', $days))->format('Y-m-d');
     }
 
     /**
@@ -497,8 +498,8 @@ class LendService extends GaletteTestCase
         $service = $this->getService();
         $taken = sprintf(
             'This object is already taken from %1$s to %2$s.',
-            (new \DateTimeImmutable($this->day(2)))->format(__('Y-m-d')),
-            (new \DateTimeImmutable($this->day(4)))->format(__('Y-m-d'))
+            (new DateTimeImmutable($this->day(2)))->format(__('Y-m-d')),
+            (new DateTimeImmutable($this->day(4)))->format(__('Y-m-d'))
         );
         $this->assertRefused(
             fn() => $service->reserve($object, $this->day(4), $this->day(6)),
@@ -514,7 +515,7 @@ class LendService extends GaletteTestCase
         //right after is fine, localized dates as well
         $rent = $service->reserve(
             $object,
-            (new \DateTimeImmutable($this->day(5)))->format(__('Y-m-d')),
+            (new DateTimeImmutable($this->day(5)))->format(__('Y-m-d')),
             $this->day(6)
         );
         $this->assertSame($member_two->id, $rent->getAdherentId());
@@ -594,7 +595,7 @@ class LendService extends GaletteTestCase
             sprintf(
                 'This object is already taken from %1$s to %2$s.',
                 date(__('Y-m-d')),
-                (new \DateTimeImmutable($this->day(3)))->format(__('Y-m-d'))
+                (new DateTimeImmutable($this->day(3)))->format(__('Y-m-d'))
             ),
             'Trying to borrow or reserve an object already taken on these days!'
         );
@@ -667,7 +668,7 @@ class LendService extends GaletteTestCase
             sprintf(
                 'This object is already taken from %1$s to %2$s.',
                 date(__('Y-m-d')),
-                (new \DateTimeImmutable($this->day(1)))->format(__('Y-m-d'))
+                (new DateTimeImmutable($this->day(1)))->format(__('Y-m-d'))
             ),
             'Trying to borrow or reserve an object already taken on these days!'
         );
@@ -676,8 +677,8 @@ class LendService extends GaletteTestCase
             fn() => $service->take($object, $this->day(5), member_id: $member_two->id),
             sprintf(
                 'This object is already taken from %1$s to %2$s.',
-                (new \DateTimeImmutable($this->day(5)))->format(__('Y-m-d')),
-                (new \DateTimeImmutable($this->day(6)))->format(__('Y-m-d'))
+                (new DateTimeImmutable($this->day(5)))->format(__('Y-m-d')),
+                (new DateTimeImmutable($this->day(6)))->format(__('Y-m-d'))
             ),
             'Trying to borrow or reserve an object already taken on these days!'
         );
@@ -831,8 +832,8 @@ class LendService extends GaletteTestCase
             fn() => $service->request($object, $this->day(6), $this->day(8)),
             sprintf(
                 'This object is already taken from %1$s to %2$s.',
-                (new \DateTimeImmutable($this->day(5)))->format(__('Y-m-d')),
-                (new \DateTimeImmutable($this->day(6)))->format(__('Y-m-d'))
+                (new DateTimeImmutable($this->day(5)))->format(__('Y-m-d')),
+                (new DateTimeImmutable($this->day(6)))->format(__('Y-m-d'))
             ),
             'Trying to borrow or reserve an object already taken on these days!'
         );
@@ -911,8 +912,8 @@ class LendService extends GaletteTestCase
             fn() => $service->accept(new LendRent($this->zdb, (int)$old->getId())),
             sprintf(
                 'This object is already taken from %1$s to %2$s.',
-                (new \DateTimeImmutable($this->day(0)))->format(__('Y-m-d')),
-                (new \DateTimeImmutable($this->day(1)))->format(__('Y-m-d'))
+                (new DateTimeImmutable($this->day(0)))->format(__('Y-m-d')),
+                (new DateTimeImmutable($this->day(1)))->format(__('Y-m-d'))
             ),
             'Trying to borrow or reserve an object already taken on these days!'
         );

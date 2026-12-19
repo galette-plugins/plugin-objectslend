@@ -16,6 +16,13 @@ use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 use Psr\Http\Message\ResponseInterface;
 
+use function Safe\fclose;
+use function Safe\fgetcsv;
+use function Safe\fopen;
+use function Safe\fwrite;
+use function Safe\rewind;
+use function Safe\strtotime;
+
 /**
  * CSV exports controller tests
  *
@@ -110,7 +117,6 @@ class CsvController extends GaletteRoutingTestCase
         $this->assertSame(\Galette\IO\CsvOut::UTF8_BOM, substr($body, 0, 3));
 
         $fp = fopen('php://memory', 'r+');
-        $this->assertNotFalse($fp);
         fwrite($fp, substr($body, 3));
         rewind($fp);
         $lines = [];

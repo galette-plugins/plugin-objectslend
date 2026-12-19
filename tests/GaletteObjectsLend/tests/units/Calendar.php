@@ -11,9 +11,9 @@ declare(strict_types=1);
 namespace GaletteObjectsLend\tests\units;
 
 use ArrayObject;
-use DateTimeImmutable;
 use Galette\Tests\GaletteTestCase;
 use GaletteObjectsLend\Entity\LendRent;
+use Safe\DateTimeImmutable;
 
 /**
  * Availability calendar tests

@@ -16,6 +16,11 @@ use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\Entity\LendLocation;
 use GaletteObjectsLend\LendPreferences;
+use Safe\DateTime;
+use Safe\DateTimeImmutable;
+
+use function Safe\json_encode;
+use function Safe\strtotime;
 
 /**
  * Objects controller tests
@@ -154,7 +159,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $rent->setObjectId($this->object_id);
         $rent->setAdherentId($member_id);
         //make sure the rent is older than the ones created from controller
-        $rent->setDateBegin((new \DateTime('-1 day'))->format('Y-m-d H:i:s'));
+        $rent->setDateBegin((new DateTime('-1 day'))->format('Y-m-d H:i:s'));
         $this->storeCurrentRent($rent);
     }
 
@@ -697,8 +702,8 @@ class ObjectsController extends GaletteRoutingTestCase
         $rent = new LendRent($this->zdb);
         $rent->setObjectId($this->object_id);
         $rent->setAdherentId($member_two->id);
-        $rent->setDateBegin((new \DateTime('-10 days'))->format('Y-m-d H:i:s'));
-        $rent->setDateEnd((new \DateTime('-3 days'))->format('Y-m-d H:i:s'));
+        $rent->setDateBegin((new DateTime('-10 days'))->format('Y-m-d H:i:s'));
+        $rent->setDateEnd((new DateTime('-3 days'))->format('Y-m-d H:i:s'));
         $rent->store();
 
         $mdata = $this->dataAdherentOne();
@@ -827,7 +832,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->getMemberOne();
 
         $this->logMember($this->dataAdherentOne());
-        $return = (new \DateTime())->add(new \DateInterval('P2D'));
+        $return = (new DateTime())->add(new \DateInterval('P2D'));
         $test_response = $this->app->handle(
             $this->takeRequest([
                 'expected_return' => $return->format('Y-m-d'),
@@ -863,7 +868,7 @@ class ObjectsController extends GaletteRoutingTestCase
         try {
             $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
             //date is localized
-            $expected = new \DateTime('+6 days');
+            $expected = new DateTime('+6 days');
             $this->assertMatchesRegularExpression(
                 '#value="(' . $expected->format('Y-m-d') . '|' . $expected->format('d/m/Y') . ')"#',
                 $body
@@ -1044,7 +1049,7 @@ class ObjectsController extends GaletteRoutingTestCase
         //a lent object can be reserved, from the day after its expected return
         $this->lendObject($this->getMemberOne()->id);
         $rent = new LendRent($this->zdb, (int)$this->getObjectRentId());
-        $rent->setDateForecast((new \DateTime('+3 days'))->format('Y-m-d'));
+        $rent->setDateForecast((new DateTime('+3 days'))->format('Y-m-d'));
         $rent->store();
         $test_response = $this->app->handle($this->lendPageRequest('take'));
         $this->assertSame(200, $test_response->getStatusCode());
@@ -1052,12 +1057,12 @@ class ObjectsController extends GaletteRoutingTestCase
         //taken days are greyed out on the calendar
         $this->assertStringContainsString('id="lend_range"', $body);
         $this->assertStringContainsString(
-            htmlspecialchars('"' . (new \DateTime('+3 days'))->format('Y-m-d') . '":"borrowed"'),
+            htmlspecialchars('"' . (new DateTime('+3 days'))->format('Y-m-d') . '":"borrowed"'),
             $body
         );
         $this->assertStringContainsString('Reserve object', $body);
         $this->assertMatchesRegularExpression(
-            '/id="date_begin"[^>]*value="' . preg_quote((new \DateTime('+4 days'))->format('Y-m-d'), '/') . '"/',
+            '/id="date_begin"[^>]*value="' . preg_quote((new DateTime('+4 days'))->format('Y-m-d'), '/') . '"/',
             $body
         );
 
@@ -1157,8 +1162,8 @@ class ObjectsController extends GaletteRoutingTestCase
         $rent = new LendRent($this->zdb);
         $rent->setObjectId($this->object_id);
         $rent->setAdherentId($this->getMemberOne()->id);
-        $rent->setDateBegin((new \DateTime('-10 days'))->format('Y-m-d H:i:s'));
-        $rent->setDateForecast((new \DateTime('-2 days'))->format('Y-m-d'));
+        $rent->setDateBegin((new DateTime('-10 days'))->format('Y-m-d H:i:s'));
+        $rent->setDateForecast((new DateTime('-2 days'))->format('Y-m-d'));
         $this->storeCurrentRent($rent);
 
         $this->logSuperAdmin();
@@ -1333,7 +1338,7 @@ class ObjectsController extends GaletteRoutingTestCase
      */
     private function localDay(int $days): string
     {
-        return (new \DateTimeImmutable('today'))->modify(sprintf('%+d days', $days))->format(__('Y-m-d'));
+        return (new DateTimeImmutable('today'))->modify(sprintf('%+d days', $days))->format(__('Y-m-d'));
     }
 
     /**
@@ -1348,7 +1353,7 @@ class ObjectsController extends GaletteRoutingTestCase
             $this->takeRequest(['date_begin' => $this->localDay(2), 'expected_return' => $this->localDay(3)])
         );
         $this->assertCount(1, $this->getRents());
-        $raw = fn(int $days): string => (new \DateTimeImmutable('today'))->modify(sprintf('%+d days', $days))->format('Y-m-d');
+        $raw = fn(int $days): string => (new DateTimeImmutable('today'))->modify(sprintf('%+d days', $days))->format('Y-m-d');
         $page = fn(array $query = []): string => (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_object', route_args: ['id' => (string)$this->object_id])
                 ->withQueryParams($query)
@@ -1356,7 +1361,7 @@ class ObjectsController extends GaletteRoutingTestCase
 
         //current month and the next one
         $month = date('Y-m');
-        $next = (new \DateTimeImmutable('first day of next month'))->format('Y-m');
+        $next = (new DateTimeImmutable('first day of next month'))->format('Y-m');
         $body = $page();
         $this->assertStringContainsString('id="calendar_' . $month . '"', $body);
         $this->assertStringContainsString('id="calendar_' . $next . '"', $body);
@@ -1806,8 +1811,8 @@ class ObjectsController extends GaletteRoutingTestCase
 
         //late: staff can tell the borrower again
         $rent = new LendRent($this->zdb, (int)$this->getObjectRentId());
-        $rent->setDateBegin((new \DateTime('-10 days'))->format('Y-m-d H:i:s'));
-        $rent->setDateForecast((new \DateTime('-2 days'))->format('Y-m-d'));
+        $rent->setDateBegin((new DateTime('-10 days'))->format('Y-m-d H:i:s'));
+        $rent->setDateForecast((new DateTime('-2 days'))->format('Y-m-d'));
         $rent->store();
         $page = fn() => (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_object', route_args: ['id' => (string)$this->object_id])

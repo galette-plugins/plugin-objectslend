@@ -10,9 +10,9 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend\tests\units;
 
-use DateTimeImmutable;
 use GaletteObjectsLend\Entity\LendRent;
 use PHPUnit\Framework\TestCase;
+use Safe\DateTimeImmutable;
 
 /**
  * Lend statistics tests

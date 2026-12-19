@@ -14,6 +14,7 @@ use Galette\Tests\GaletteRoutingTestCase;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\LendPreferences;
+use Safe\DateTime;
 
 /**
  * Borrowings controller tests
@@ -71,10 +72,10 @@ class BorrowingsController extends GaletteRoutingTestCase
         $rent = new LendRent($this->zdb);
         $rent->setObjectId($object->getId());
         $rent->setAdherentId($member_id);
-        $rent->setDateBegin((new \DateTime('-10 days'))->format('Y-m-d H:i:s'));
-        $rent->setDateForecast((new \DateTime($forecast))->format('Y-m-d'));
+        $rent->setDateBegin((new DateTime('-10 days'))->format('Y-m-d H:i:s'));
+        $rent->setDateForecast((new DateTime($forecast))->format('Y-m-d'));
         if ($end !== null) {
-            $rent->setDateEnd((new \DateTime($end))->format('Y-m-d H:i:s'));
+            $rent->setDateEnd((new DateTime($end))->format('Y-m-d H:i:s'));
         }
         $rent->store();
 
@@ -252,8 +253,8 @@ class BorrowingsController extends GaletteRoutingTestCase
             ->setObjectId((int)$object->getId())
             ->setAdherentId($member_id)
             ->setState(LendRent::STATE_RESERVED)
-            ->setDateBegin((new \DateTime(sprintf('%+d days', $begin)))->format('Y-m-d 00:00:00'))
-            ->setDateForecast((new \DateTime(sprintf('%+d days', $end)))->format('Y-m-d'));
+            ->setDateBegin((new DateTime(sprintf('%+d days', $begin)))->format('Y-m-d 00:00:00'))
+            ->setDateForecast((new DateTime(sprintf('%+d days', $end)))->format('Y-m-d'));
         $rent->store();
         return $rent;
     }

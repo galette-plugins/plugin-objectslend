@@ -29,6 +29,7 @@ use GaletteObjectsLend\Repository\Rents;
 use GaletteObjectsLend\Repository\Locations;
 use League\Event\EventDispatcher;
 use Throwable;
+use Safe\DateTimeImmutable;
 
 /**
  * Lends: take and give back
@@ -681,7 +682,7 @@ class LendService
      */
     private function formatDay(string $date): string
     {
-        return (new \DateTimeImmutable($date))->format(__('Y-m-d'));
+        return (new DateTimeImmutable($date))->format(__('Y-m-d'));
     }
 
     /**
@@ -692,7 +693,7 @@ class LendService
      */
     private function addDays(string $date, int $days): string
     {
-        return (new \DateTimeImmutable($date))->modify('+' . $days . ' days')->format('Y-m-d');
+        return (new DateTimeImmutable($date))->modify('+' . $days . ' days')->format('Y-m-d');
     }
 
     /**

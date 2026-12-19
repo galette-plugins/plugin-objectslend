@@ -13,6 +13,7 @@ namespace GaletteObjectsLend\Entity;
 use Analog\Analog;
 use ArrayObject;
 use Galette\Core\Db;
+use Safe\DateTimeImmutable;
 
 /**
  * Rents
@@ -327,8 +328,8 @@ class LendRent
         if ($this->date_forecast === null) {
             return 1;
         }
-        $begin = new \DateTimeImmutable(substr($this->date_begin, 0, 10));
-        $end = new \DateTimeImmutable(substr($this->date_forecast, 0, 10));
+        $begin = new DateTimeImmutable(substr($this->date_begin, 0, 10));
+        $end = new DateTimeImmutable(substr($this->date_forecast, 0, 10));
         return max(1, (int)$begin->diff($end)->format('%r%a') + 1);
     }
 

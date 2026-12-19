@@ -10,7 +10,6 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend\Controllers;
 
-use DateTimeImmutable;
 use DI\Attribute\Inject;
 use Galette\Controllers\Attributes\Route;
 use Galette\Controllers\CsvController as GCsvController;
@@ -22,6 +21,7 @@ use GaletteObjectsLend\Repository\Objects;
 use GaletteObjectsLend\Statistics;
 use Slim\Psr7\Request;
 use Slim\Psr7\Response;
+use Safe\DateTimeImmutable;
 
 /**
  * Objects inventory and borrowings history CSV exports

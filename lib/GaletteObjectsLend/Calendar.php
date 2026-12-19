@@ -10,9 +10,11 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend;
 
-use DateTimeImmutable;
 use GaletteObjectsLend\Entity\LendRent;
 use IntlDateFormatter;
+use Safe\DateTimeImmutable;
+
+use function Safe\preg_match;
 
 /**
  * Monthly availability calendar of an object

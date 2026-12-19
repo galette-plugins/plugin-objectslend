@@ -13,6 +13,8 @@ namespace GaletteObjectsLend\Controllers\tests\units;
 use Galette\Tests\GaletteRoutingTestCase;
 use GaletteObjectsLend\Entity\LendObject;
 
+use function Safe\preg_match_all;
+
 /**
  * PDF controller tests
  *

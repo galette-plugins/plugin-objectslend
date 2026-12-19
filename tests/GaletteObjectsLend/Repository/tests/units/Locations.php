@@ -40,8 +40,7 @@ class Locations extends GaletteTestCase
         $locations = new \GaletteObjectsLend\Repository\Locations($this->zdb, $this->preferences, $this->login);
 
         $rs_list = $locations->getList();
-        $this->assertInstanceOf(\Laminas\Db\ResultSet\ResultSet::class, $rs_list);
-        $this->assertSame(0, $rs_list->count());
+        $this->assertCount(0, $rs_list);
         $this->assertSame([], $locations->getList(as_loc: true));
         $this->assertNull($locations->getCount());
 

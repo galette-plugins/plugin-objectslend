@@ -123,11 +123,11 @@ class SampleData extends GaletteTestCase
         //some ask for a deposit
         $select = $this->zdb->select(LEND_PREFIX . LendObject::TABLE);
         $select->where->greaterThan('deposit', 0);
-        $this->assertSame(3, $this->zdb->execute($select)->count());
+        $this->assertCount(3, $this->zdb->execute($select));
 
         //some are reserved for later, past ones were returned
         $select = $this->zdb->select(LEND_PREFIX . LendRent::TABLE)->where(['state' => LendRent::STATE_RESERVED]);
-        $this->assertSame(2, $this->zdb->execute($select)->count());
+        $this->assertCount(2, $this->zdb->execute($select));
         $select = $this->zdb->select(LEND_PREFIX . LendRent::TABLE)->where(['state' => LendRent::STATE_RETURNED]);
         $this->assertGreaterThan(0, $this->zdb->execute($select)->count());
 
@@ -206,7 +206,7 @@ class SampleData extends GaletteTestCase
         $this->assertSame(0, $this->countRows(LendRent::TABLE));
         $select = $this->zdb->select(LEND_PREFIX . LendObject::TABLE);
         $select->where->isNotNull(LendRent::PK);
-        $this->assertSame(0, $this->zdb->execute($select)->count());
+        $this->assertCount(0, $this->zdb->execute($select));
     }
 
     /**

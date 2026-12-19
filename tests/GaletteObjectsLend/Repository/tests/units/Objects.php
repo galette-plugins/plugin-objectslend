@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace GaletteObjectsLend\Repository\tests\units;
 
 use Galette\Tests\GaletteTestCase;
+use Safe\DateTime;
 
 /**
  * Categories tests
@@ -284,8 +285,8 @@ class Objects extends GaletteTestCase
             $rent = new \GaletteObjectsLend\Entity\LendRent($this->zdb);
             $rent->setObjectId($object->getId());
             $rent->setAdherentId($this->getMemberOne()->id);
-            $rent->setDateBegin((new \DateTime('-10 days'))->format('Y-m-d H:i:s'));
-            $rent->setDateForecast((new \DateTime($forecast))->format('Y-m-d'));
+            $rent->setDateBegin((new DateTime('-10 days'))->format('Y-m-d H:i:s'));
+            $rent->setDateForecast((new DateTime($forecast))->format('Y-m-d'));
             $rent->store();
             $update = $this->zdb->update(LEND_PREFIX . \GaletteObjectsLend\Entity\LendObject::TABLE)
                 ->set([\GaletteObjectsLend\Entity\LendRent::PK => $rent->getId()])
