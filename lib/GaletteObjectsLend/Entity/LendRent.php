@@ -46,6 +46,7 @@ class LendRent
     //from joined tables
     private string $nom_adh = '';
     private string $prenom_adh = '';
+    private string $object_name = '';
 
     /**
      * Default constructor
@@ -89,6 +90,9 @@ class LendRent
         }
         if (isset($r['prenom_adh'])) {
             $this->prenom_adh = (string)$r['prenom_adh'];
+        }
+        if (isset($r['object_name'])) {
+            $this->object_name = (string)$r['object_name'];
         }
     }
 
@@ -289,6 +293,14 @@ class LendRent
     public function getMemberName(): string
     {
         return trim($this->nom_adh . ' ' . $this->prenom_adh);
+    }
+
+    /**
+     * Get borrowed object name, when loaded from a repository
+     */
+    public function getObjectName(): string
+    {
+        return $this->object_name;
     }
 
     /**
