@@ -115,6 +115,35 @@ class LendRent
     }
 
     /**
+     * Read the stored values again, others may have changed them
+     */
+    public function reload(): void
+    {
+        $select = $this->zdb->select(LEND_PREFIX . self::TABLE)
+            ->where([self::PK => $this->rent_id]);
+        $result = $this->zdb->execute($select);
+        if ($result->count() == 1) {
+            $this->loadFromRS($result->current());
+        }
+    }
+
+    /**
+     * Store the days the borrower was sent emails, and nothing else
+     *
+     * Object may have been given back while emails were sent.
+     */
+    public function storeNotices(): void
+    {
+        $update = $this->zdb->update(LEND_PREFIX . self::TABLE)
+            ->set([
+                'date_reminder' => $this->date_reminder,
+                'date_overdue_notice' => $this->date_overdue_notice
+            ])
+            ->where([self::PK => $this->rent_id]);
+        $this->zdb->execute($update);
+    }
+
+    /**
      * Store current element
      */
     public function store(): void

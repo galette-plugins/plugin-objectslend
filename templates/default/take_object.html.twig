@@ -22,6 +22,7 @@
     data-digits="{{ currency.getInputDigits() }}"
     data-available="{{ available_now ? 1 : 0 }}"
     data-today="{{ "now"|date(_T("Y-m-d")) }}"
+    data-day="{{ "now"|date("Y-m-d") }}"
     data-busy-days="{{ busy_days|json_encode(constant('JSON_FORCE_OBJECT')) }}"
 {% endif %}
 >
@@ -59,7 +60,7 @@
                                 {% include 'components/forms/member_dropdown.html.twig' with {
                                     'id': 'id_adh',
                                     'label': _T("Member:", "objectslend"),
-                                    'value': login.isSuperAdmin() ? null : login.id
+                                    'value': adh_selected
                                 } %}
                             {% endif %}
 
@@ -177,7 +178,7 @@
                             {% endif %}
 
                             {% if locations|length > 0 %}
-                                {{ lend.locationSelect('location_id', _T("Where is it put back?", "objectslend"), locations, object.getLocationId(), false) }}
+                                {{ lend.locationSelect('location_id', _T("Where is it put back?", "objectslend"), locations, object.getLocationId(), object.getLocationId() is null) }}
                             {% endif %}
 
                             {% include "components/forms/textarea.html.twig" with {
@@ -207,7 +208,7 @@
                         </button>
                         <button type="submit" name="valid" class="action ui labeled icon primary button displaynone" id="reserve_button">
                             <i class="calendar check icon" aria-hidden="true"></i>
-                            {{ _T("Reserve object", "objectslend") }}
+                            {% if request_later %}{{ _T("Send request", "objectslend") }}{% else %}{{ _T("Reserve object", "objectslend") }}{% endif %}
                         </button>
                     {% endif %}
                 </div>

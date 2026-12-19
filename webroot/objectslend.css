@@ -6,8 +6,8 @@
 
 /* Borrow page calendar (see objectslend.js): chosen days in green,
  * first and last ones stronger; taken days keep their state color */
-#lend_range .ui.table td.range,
-#lend_range .ui.table td.range:hover {
+#lend_range .ui.table td.range:not(.lend-busy),
+#lend_range .ui.table td.range:not(.lend-busy):hover {
     background: rgba(33, 186, 69, .2);
     color: inherit;
 }

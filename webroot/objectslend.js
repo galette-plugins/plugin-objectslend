@@ -70,10 +70,14 @@ var _lendTakeForm = function() {
     }
     var _formatter = new Intl.NumberFormat(String($form.data('locale')).replace('_', '-'), _format);
 
+    var _date = function(iso) {
+        var parts = String(iso).split('-');
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    };
+
+    //day of the server, which decides: the one of the browser may differ
     var _today = function() {
-        var today = new Date();
-        today.setHours(0, 0, 0, 0);
-        return today;
+        return _date($form.data('day'));
     };
 
     var _day = function($cal) {
@@ -104,7 +108,8 @@ var _lendTakeForm = function() {
         _toggleReserve(begin.getTime() !== _today().getTime());
 
         var precision = Math.pow(10, _digits);
-        var amount = Math.round(_rentPrice * (_perDay ? days : 1) * precision) / precision;
+        //toPrecision() drops the noise of decimals, such as 14.499999999999998 for 0.145 * 100
+        var amount = Math.round((_rentPrice * (_perDay ? days : 1) * precision).toPrecision(15)) / precision;
         var $days = $('#rent_days_text');
         $days.text(String($days.data('template')).replace('%days', days));
         $('#amount_text').text(_formatter.format(amount));
@@ -115,10 +120,6 @@ var _lendTakeForm = function() {
 
     /* Days already taken cannot be chosen, raw dates with their state */
     var _busy = $form.data('busy-days') || {};
-    var _date = function(iso) {
-        var parts = String(iso).split('-');
-        return new Date(parts[0], parts[1] - 1, parts[2]);
-    };
     var _iso = function(date) {
         if (date === null) {
             return null;
@@ -201,15 +202,18 @@ var _lendTakeForm = function() {
         }
 
         if ($range.length) {
-            var today = new Date();
-            today.setHours(0, 0, 0, 0);
+            //an object that is not available can only be reserved, from tomorrow
+            var earliest = _today();
+            if (!_available) {
+                earliest.setDate(earliest.getDate() + 1);
+            }
             $range.calendar({
                 type: 'date',
                 inline: true,
                 firstDayOfWeek: $beginCalendar.calendar('setting', 'firstDayOfWeek'),
                 text: $beginCalendar.calendar('setting', 'text'),
                 multiMonth: $range.width() >= 520 ? 2 : 1,
-                minDate: today,
+                minDate: earliest,
                 eventDates: _busyEvents,
                 onSelect: function(date) {
                     _pick(date);

@@ -37,6 +37,8 @@ use Slim\Psr7\Response;
 use Throwable;
 use Safe\DateTimeImmutable;
 
+use function Safe\preg_match;
+
 /**
  * Objects controller
  *
@@ -221,6 +223,11 @@ class ObjectsController extends AbstractPluginController
         );
         $categories_list = $categories->getCategoriesList(as_cat: true, count: false, limit: false);
 
+        //a single category tells nothing, unless other objects have none
+        $by_category = count($categories_list) > 1
+            || $filters->category_filter !== null
+            || (count($categories_list) === 1 && $objects->getCount() > reset($categories_list)->getObjectsNb());
+
         // display page
         $this->view->render(
             $response,
@@ -237,6 +244,7 @@ class ObjectsController extends AbstractPluginController
                 'time' => time(),
                 'module_id' => $this->getModuleId(),
                 'categories' => $categories_list,
+                'by_category' => $by_category,
                 'display' => $this->getDisplay(),
                 'nb_overdue' => $this->accessControl->can('objectslend:lend') ? $objects->countOverdue() : 0
             ]
@@ -366,7 +374,8 @@ class ObjectsController extends AbstractPluginController
 
         $can_lend = $this->accessControl->can('objectslend:lend');
         $calendar = $service->getCalendar($object, $this->i18n->getLongID(noutf: true));
-        $month = $calendar->getFirstMonth($request->getQueryParams()['month'] ?? null);
+        $month = $request->getQueryParams()['month'] ?? null;
+        $month = $calendar->getFirstMonth(is_string($month) ? $month : null);
         $url = $this->getObjectUrl($object);
         $params = [
             'page_title' => $object->getName(),
@@ -672,38 +681,99 @@ class ObjectsController extends AbstractPluginController
             ->setLocationId(empty($post['location_id']) ? null : (int)$post['location_id'])
             ->setInMaintenance(($post['in_maintenance'] ?? false) == true)
             ->setActive(($post['is_active'] ?? false) == true);
-        if ($post['price'] != '') {
-            $price = $this->readAmount($post['price']);
-            $errors[] = $this->currency->checkDecimals($price, $object->getPrice());
-            $object->setPrice($price);
-        }
-        if ($post['rent_price'] != '') {
-            $rent_price = $this->readAmount($post['rent_price']);
-            $errors[] = $this->currency->checkDecimals($rent_price, $object->getRentPrice());
-            $object->setRentPrice($rent_price);
-        }
-        if (($post['deposit'] ?? '') != '') {
-            $deposit = $this->readAmount($post['deposit']);
-            $errors[] = $this->currency->checkDecimals($deposit, $object->getDeposit());
-            $object->setDeposit($deposit);
-        }
+        $object
+            ->setPrice($this->readPrice($post['price'] ?? null, $object->getPrice(), $errors))
+            ->setRentPrice($this->readPrice($post['rent_price'] ?? null, $object->getRentPrice(), $errors))
+            ->setDeposit($this->readPrice($post['deposit'] ?? null, $object->getDeposit(), $errors));
         if ($post['weight'] != '') {
             //FIXME: better format handler
             $object->setWeight((float)str_replace(' ', '', str_replace(',', '.', $post['weight'])));
         }
 
         //the same error may come from several amounts
-        return array_values(array_unique(array_filter($errors, fn(?string $error) => $error !== null)));
+        return array_values(array_unique($errors));
+    }
+
+    /**
+     * Read and check a posted price of an object
+     *
+     * @param ?string      $posted  Posted price; none once emptied, unchanged if not posted
+     * @param float        $current Current price
+     * @param list<string> $errors  Errors, completed if the price is not valid
+     */
+    private function readPrice(?string $posted, float $current, array &$errors): float
+    {
+        if ($posted === null) {
+            return $current;
+        }
+        if (trim($posted) === '') {
+            return 0.0;
+        }
+
+        $price = $this->readAmount($posted);
+        $error = $price === null
+            ? _T('Amount must be a positive number')
+            : $this->currency->checkDecimals($price, $current);
+        if ($error !== null) {
+            $errors[] = $error;
+        }
+        return $price ?? $current;
     }
 
     /**
      * Read a posted amount
      *
      * @param string $amount Posted amount, possibly with spaces and a comma
+     *
+     * @return ?float Null if it is not a positive number
      */
-    private function readAmount(string $amount): float
+    private function readAmount(string $amount): ?float
     {
-        return (float)str_replace([' ', ','], ['', '.'], $amount);
+        $amount = str_replace([' ', "\u{a0}", "\u{202f}", ','], ['', '', '', '.'], trim($amount));
+        return preg_match('/^(\d+\.?\d*|\.\d+)$/', $amount) === 1 ? (float)$amount : null;
+    }
+
+    /**
+     * Read the amount to pay for a borrowing
+     *
+     * @param array<string,mixed> $post Posted values
+     *
+     * @return ?float Null if none is posted
+     *
+     * @throws LendException
+     */
+    private function readPostedAmount(array $post): ?float
+    {
+        if (($post['amount'] ?? '') === '') {
+            return null;
+        }
+        return $this->readAmount($post['amount'])
+            ?? throw new LendException(_T('Amount must be a positive number'));
+    }
+
+    /**
+     * Get the reservation being picked up from the borrow page, if any
+     *
+     * @param Request     $request PSR Request
+     * @param LendService $service Lend service
+     * @param LendObject  $object  Object
+     */
+    private function getPickedUp(Request $request, LendService $service, LendObject $object): ?LendRent
+    {
+        $reservation_id = $request->getQueryParams()['reservation'] ?? null;
+        if (is_numeric($reservation_id)) {
+            $reservation = new LendRent($this->zdb, (int)$reservation_id);
+            if (
+                $reservation->getObjectId() === $object->getId()
+                && $reservation->isPickupDay()
+                //members only pick their own reservations up
+                && ($this->accessControl->can('objectslend:lend') || $reservation->getAdherentId() === $this->login->id)
+            ) {
+                return $reservation;
+            }
+        }
+        //members asking staff can only borrow what has been accepted
+        return $service->mustRequest() ? $service->getPickup($object, (int)$this->login->id) : null;
     }
 
     /**
@@ -836,7 +906,7 @@ class ObjectsController extends AbstractPluginController
         $object = $service->getObject($id);
         $params['object'] = $object;
         $params['last_rent'] = $object->getRentId() !== null ? new LendRent($this->zdb, $object->getRentId()) : null;
-        $params['locations'] = $action == 'take' ? [] : $service->getLocations();
+        $params['locations'] = $action == 'take' ? [] : $this->getEditLocations($object, $lendsprefs);
 
         if ($action == 'take') {
             if (!$service->canTake()) {
@@ -899,23 +969,13 @@ class ObjectsController extends AbstractPluginController
             $days = max(1, $service->getDefaultRentDays($object));
 
             //a reservation being picked up is not in the way
-            $reservation = null;
-            $reservation_id = $request->getQueryParams()['reservation'] ?? null;
-            if (is_numeric($reservation_id)) {
-                $reservation = new LendRent($this->zdb, (int)$reservation_id);
-                if ($reservation->getObjectId() !== $id || !$reservation->isPickupDay()) {
-                    $reservation = null;
-                }
-            }
-            //members asking staff can only borrow what has been accepted
-            if ($reservation === null && $service->mustRequest()) {
-                $reservation = $service->getPickup($object, (int)$this->login->id);
-            }
+            $reservation = $this->getPickedUp($request, $service, $object);
 
             if ($reservation !== null) {
-                $date_begin = new DateTimeImmutable();
+                //picked up after its first day, it is paid from today
+                $date_begin = new DateTimeImmutable('today');
                 $date_forecast = new DateTimeImmutable($reservation->getRawDateForecast() ?? 'today');
-                $days = $reservation->getDays();
+                $days = (int)$date_begin->diff($date_forecast)->days + 1;
                 $params['adh_selected'] = $reservation->getAdherentId();
             } else {
                 $date_begin = new DateTimeImmutable($service->getFirstFreeDay($object, $days));
@@ -929,6 +989,8 @@ class ObjectsController extends AbstractPluginController
             $params['date_forecast'] = $date_forecast->format(__('Y-m-d'));
             $params['rent_days'] = $days;
             $params['must_request'] = $reservation === null && $service->mustRequest();
+            //other days than the ones of an accepted request have to be requested too
+            $params['request_later'] = $service->mustRequest();
             $params['amount'] = $service->getAmount($object, $days);
             $params['currency'] = $this->currency;
         } else {
@@ -1017,8 +1079,10 @@ class ObjectsController extends AbstractPluginController
 
         $date_begin = trim($post['date_begin'] ?? '');
 
+        $later = $date_begin !== '' && !in_array($date_begin, [date('Y-m-d'), date(__('Y-m-d'))], strict: true);
+
         //staff accept members requests first; an accepted one is picked up as a reservation
-        if ($service->mustRequest() && $service->getPickup($object, (int)$this->login->id) === null) {
+        if ($service->mustRequest() && ($later || $service->getPickup($object, (int)$this->login->id) === null)) {
             try {
                 $rent = $service->request(
                     object: $object,
@@ -1049,8 +1113,7 @@ class ObjectsController extends AbstractPluginController
         }
 
         //borrowing starts later: reserve it
-        $today = [date('Y-m-d'), date(__('Y-m-d'))];
-        if ($date_begin !== '' && !in_array($date_begin, $today, strict: true)) {
+        if ($later) {
             try {
                 $rent = $service->reserve(
                     object: $object,
@@ -1082,15 +1145,15 @@ class ObjectsController extends AbstractPluginController
             return $this->lendResponse($request, $response);
         }
 
+        $rent = null;
         try {
             $contribution = $service->take(
                 object: $object,
                 date_forecast: $post['expected_return'] ?? null,
                 member_id: $member_id,
-                amount: ($post['amount'] ?? '') === ''
-                    ? null
-                    : $this->readAmount($post['amount']),
-                payment_type: empty($post['payment_type']) ? null : (int)$post['payment_type']
+                amount: $this->readPostedAmount($post),
+                payment_type: empty($post['payment_type']) ? null : (int)$post['payment_type'],
+                rent: $rent
             );
         } catch (LendException $e) {
             $this->flash->addMessage('error_detected', $e->getMessage());
@@ -1121,11 +1184,8 @@ class ObjectsController extends AbstractPluginController
             )
         );
 
-        $object = $service->getObject($id);
-        if ($object->getRentId() !== null) {
-            $this->flashNotified(
-                $notifier->notify(Notifier::TEXT_TAKEN, new LendRent($this->zdb, $object->getRentId()), $object)
-            );
+        if ($rent !== null) {
+            $this->flashNotified($notifier->notify(Notifier::TEXT_TAKEN, $rent, $object));
         }
 
         return $this->lendResponse($request, $response);

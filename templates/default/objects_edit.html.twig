@@ -195,7 +195,6 @@
                     </div>
                 {% endif %}
                     <div class="ui form">
-                {% if gallery is null or gallery.canAdd() %}
                         <div class="field">
                             <div class="ui fluid file action input">
                                 <input id="pictures_file" type="file" name="pictures[]" multiple accept="image/jpeg,image/png,image/gif,image/webp" form="objectform" aria-describedby="pictures_file-tip"/>
@@ -205,7 +204,6 @@
                                 </label>
                             </div>
                         </div>
-                {% endif %}
                         <p class="ui small text">
                             {{ _T("Up to %count photos, shown on the object page after the main one.", "objectslend")|replace({'%count': constant('GaletteObjectsLend\\Entity\\ObjectGallery::MAX_PICTURES')}) }}
                         </p>
@@ -240,7 +238,7 @@
                         <p><span class="ui grey label">{{ _T("In maintenance", "objectslend") }}</span></p>
                     {% else %}
                         <p><span class="ui green label">{{ _T("Available", "objectslend") }}</span></p>
-                        {% if can('objectslend:lend') %}
+                        {% if object.isActive() and can('objectslend:lend') %}
                             <a href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}" class="ui fluid labeled icon button">
                                 <i class="shopping basket icon" aria-hidden="true"></i> {{ _T("Lend object", "objectslend") }}
                             </a>

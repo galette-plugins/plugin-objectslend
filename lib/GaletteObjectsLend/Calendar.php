@@ -136,15 +136,18 @@ final readonly class Calendar
     /**
      * Get days that are not free, from today, with their state
      *
+     * Next two years only: a period may have any length.
+     *
      * @return array<string, string> States, by raw date
      */
     public function getBusyDays(): array
     {
         $days = [];
         $today = $this->today->format('Y-m-d');
+        $last = $this->today->modify('+2 years')->format('Y-m-d');
         foreach ($this->periods as $period) {
             $day = new DateTimeImmutable(max($today, $period['begin']));
-            $end = $period['end'];
+            $end = min($last, $period['end']);
             while ($day->format('Y-m-d') <= $end) {
                 $date = $day->format('Y-m-d');
                 $days[$date] ??= $this->getState($date);

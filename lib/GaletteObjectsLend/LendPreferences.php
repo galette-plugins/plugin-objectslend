@@ -161,7 +161,9 @@ final readonly class LendPreferences
     public function getTerms(): string
     {
         $terms = trim((string)$this->preferences->getPluginValue(self::TERMS));
-        return trim(html_entity_decode(strip_tags($terms))) === '' ? '' : $terms;
+        //non-breaking spaces are not text either
+        $text = str_replace("\u{a0}", '', html_entity_decode(strip_tags($terms)));
+        return trim($text) === '' ? '' : $terms;
     }
 
     /**

@@ -83,6 +83,33 @@ class Statistics extends TestCase
     }
 
     /**
+     * An object given back and borrowed again the same day is used once that day
+     */
+    public function testDistinctDays(): void
+    {
+        $rent = ['object_id' => 1, 'adherent_id' => 10, 'state' => LendRent::STATE_RETURNED];
+        $stats = new \GaletteObjectsLend\Statistics(
+            objects: [['id' => 1, 'name' => 'Drill', 'category_id' => null, 'price' => 10.0, 'active' => true]],
+            categories: [],
+            rents: [
+                $rent + ['begin' => '2026-01-04', 'forecast' => null, 'end' => '2026-01-06'],
+                $rent + ['begin' => '2026-01-02', 'forecast' => null, 'end' => '2026-01-04'],
+                $rent + ['begin' => '2026-01-04', 'forecast' => null, 'end' => '2026-01-04']
+            ],
+            from: new DateTimeImmutable('2026-01-01'),
+            to: new DateTimeImmutable('2026-01-10'),
+            locale: 'en_US',
+            today: new DateTimeImmutable('2026-01-10')
+        );
+        $this->assertSame(50, $stats->getUsageRate());
+        $top = $stats->getTopObjects();
+        $this->assertSame(3, $top[0]['borrowings']);
+        $this->assertSame(5, $top[0]['days']);
+        //3, 3 and 1 days: each borrowing counts in the average
+        $this->assertSame(2.3, $stats->getAverageDays());
+    }
+
+    /**
      * Key figures: borrowings begun in the period, returns in the period
      */
     public function testKeyFigures(): void

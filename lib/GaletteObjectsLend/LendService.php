@@ -162,6 +162,7 @@ class LendService
      * @param ?float     $amount        Amount to pay; only staff may change the one
      *                                  computed from the rent price and days
      * @param ?int       $payment_type  Payment type of the contribution
+     * @param ?LendRent  $rent          Set to the borrowing once it is stored
      *
      * @return ?Contribution Generated contribution, if any
      *
@@ -172,21 +173,14 @@ class LendService
         ?string $date_forecast = null,
         ?int $member_id = null,
         ?float $amount = null,
-        ?int $payment_type = null
+        ?int $payment_type = null,
+        ?LendRent &$rent = null
     ): ?Contribution {
         if (!$this->canTake()) {
             $this->refuse(
                 'Trying to borrow an object without appropriate rights!',
                 $object,
                 _T("You do not have rights to borrow objects!", "objectslend")
-            );
-        }
-
-        if (!$this->isAvailable($object)) {
-            $this->refuse(
-                'Trying to borrow an unavailable object!',
-                $object,
-                _T("This object cannot be borrowed.", "objectslend")
             );
         }
 
@@ -202,8 +196,48 @@ class LendService
             throw new LendException($error);
         }
 
+        [$rent, $contribution] = $this->inTransaction(fn(): array => $this->start(
+            object: $this->lock((int)$object->getId()),
+            member_id: (int)$member_id,
+            date_forecast: $date_forecast,
+            amount: $amount,
+            payment_type: $payment_type
+        ));
+        $this->emit(self::EVENT_STARTED, $rent);
+
+        return $contribution;
+    }
+
+    /**
+     * Start a borrowing, along with its contribution
+     *
+     * @param LendObject $object        Object, locked
+     * @param int        $member_id     Borrower
+     * @param ?string    $date_forecast Expected return date
+     * @param ?float     $amount        Amount to pay, computed if null
+     * @param ?int       $payment_type  Payment type of the contribution
+     *
+     * @return array{LendRent, ?Contribution}
+     *
+     * @throws LendException
+     */
+    private function start(
+        LendObject $object,
+        int $member_id,
+        ?string $date_forecast,
+        ?float $amount,
+        ?int $payment_type
+    ): array {
+        if (!$this->isAvailable($object)) {
+            $this->refuse(
+                'Trying to borrow an unavailable object!',
+                $object,
+                _T("This object cannot be borrowed.", "objectslend")
+            );
+        }
+
         //a reservation of the borrower starting today, or before, is picked up
-        $reservation = $this->getPickup($object, (int)$member_id);
+        $reservation = $this->getPickup($object, $member_id);
         //an accepted request is picked up as any reservation, for the days staff accepted
         if ($reservation === null) {
             $this->refuseUnrequested($object);
@@ -212,41 +246,44 @@ class LendService
         }
 
         $today = date('Y-m-d');
-        $end = $date_forecast !== null && $date_forecast !== ''
-            ? $this->parseDay($date_forecast)
-            : $reservation?->getRawDateForecast();
+        $end = $reservation?->getRawDateForecast();
+        if ($date_forecast !== null && trim($date_forecast) !== '') {
+            $end = $this->parseDay($date_forecast);
+            if ($end === null || $end < $today) {
+                $this->refuse(
+                    'Trying to borrow an object with an invalid expected return date!',
+                    $object,
+                    _T("Borrowing dates are not valid.", "objectslend")
+                );
+            }
+            $date_forecast = $end;
+        }
         $this->refuseConflict(
             object: $object,
             begin: $today,
-            end: max($today, $end ?? $today),
+            end: $end ?? $today,
             except_id: $reservation?->getId()
         );
 
-        $rent = null;
-        $contribution = $this->inTransaction(function () use ($object, $member_id, $date_forecast, $amount, $payment_type, $reservation, &$rent) {
-            $rent = $this->openRent(
-                object: $object,
-                member_id: $member_id,
-                date_forecast: $date_forecast,
-                reservation: $reservation
-            );
+        $rent = $this->openRent(
+            object: $object,
+            member_id: $member_id,
+            date_forecast: $date_forecast,
+            reservation: $reservation
+        );
 
-            $amount ??= $this->getAmount($object, $rent->getDays());
-            if ($this->lendsprefs->isEnabled(LendPreferences::AUTO_GENERATE_CONTRIBUTION) && $amount > 0) {
-                return $this->storeContribution(
-                    object: $object,
-                    rent: $rent,
-                    amount: $amount,
-                    payment_type: $payment_type
-                );
-            }
-            return null;
-        });
-        if ($rent instanceof LendRent) {
-            $this->emit(self::EVENT_STARTED, $rent);
+        $contribution = null;
+        $amount ??= $this->getAmount($object, $rent->getDays());
+        if ($this->lendsprefs->isEnabled(LendPreferences::AUTO_GENERATE_CONTRIBUTION) && $amount > 0) {
+            $contribution = $this->storeContribution(
+                object: $object,
+                rent: $rent,
+                amount: $amount,
+                payment_type: $payment_type
+            );
         }
 
-        return $contribution;
+        return [$rent, $contribution];
     }
 
     /**
@@ -394,31 +431,32 @@ class LendService
      */
     public function accept(LendRent $rent): void
     {
-        $object = $this->getObject((int)$rent->getObjectId());
-        if (!$this->canValidate($rent)) {
-            $this->refuse(
-                'Trying to accept request #' . $rent->getId() . ' without appropriate rights, or not a request!',
-                $object,
-                _T("This request cannot be accepted.", "objectslend")
-            );
-        }
-
-        $today = date('Y-m-d');
-        $begin = max($today, $rent->getRawDateBegin());
-        $end = $rent->getRawDateForecast() ?? $begin;
-        if (!$this->isReservable($object) || $end < $today) {
-            $this->refuse(
-                'Trying to accept a request for an inactive object, or over!',
-                $object,
-                _T("This request cannot be accepted.", "objectslend")
-            );
-        }
-        $this->refuseConflict(object: $object, begin: $begin, end: $end, except_id: $rent->getId());
-
-        $rent
-            ->setState(LendRent::STATE_RESERVED)
-            ->setDateBegin($begin . ' 00:00:00');
         $this->inTransaction(function () use ($rent): void {
+            $object = $this->lock((int)$rent->getObjectId());
+            $rent->reload();
+            if (!$this->canValidate($rent)) {
+                $this->refuse(
+                    'Trying to accept request #' . $rent->getId() . ' without appropriate rights, or not a request!',
+                    $object,
+                    _T("This request cannot be accepted.", "objectslend")
+                );
+            }
+
+            $today = date('Y-m-d');
+            $begin = max($today, $rent->getRawDateBegin());
+            $end = $rent->getRawDateForecast() ?? $begin;
+            if (!$this->isReservable($object) || $end < $today) {
+                $this->refuse(
+                    'Trying to accept a request for an inactive object, or over!',
+                    $object,
+                    _T("This request cannot be accepted.", "objectslend")
+                );
+            }
+            $this->refuseConflict(object: $object, begin: $begin, end: $end, except_id: $rent->getId());
+
+            $rent
+                ->setState(LendRent::STATE_RESERVED)
+                ->setDateBegin($begin . ' 00:00:00');
             $rent->store();
         });
         $this->emit(self::EVENT_ACCEPTED, $rent);
@@ -434,16 +472,18 @@ class LendService
      */
     public function decline(LendRent $rent, string $reason = ''): void
     {
-        if (!$this->canValidate($rent)) {
-            Analog::log(
-                'Trying to decline request #' . $rent->getId() . ' without appropriate rights,'
-                . ' or not a request! (user ' . $this->login->login . ')',
-                Analog::WARNING
-            );
-            throw new LendException(_T("This request cannot be declined.", "objectslend"));
-        }
-
         $this->inTransaction(function () use ($rent, $reason): void {
+            $this->lock((int)$rent->getObjectId());
+            $rent->reload();
+            if (!$this->canValidate($rent)) {
+                Analog::log(
+                    'Trying to decline request #' . $rent->getId() . ' without appropriate rights,'
+                    . ' or not a request! (user ' . $this->login->login . ')',
+                    Analog::WARNING
+                );
+                throw new LendException(_T("This request cannot be declined.", "objectslend"));
+            }
+
             $this->cancelRent($rent, $reason);
         });
         $this->emit(self::EVENT_DECLINED, $rent);
@@ -467,34 +507,36 @@ class LendService
         int $member_id,
         int $state
     ): LendRent {
-        if (!$this->isReservable($object)) {
-            $this->refuse(
-                'Trying to reserve an inactive object!',
-                $object,
-                _T("This object cannot be borrowed.", "objectslend")
-            );
-        }
-
         $begin = $this->parseDay($date_begin);
         $end = $this->parseDay($date_forecast);
-        if ($begin === null || $end === null || $begin < date('Y-m-d') || $end < $begin) {
-            $this->refuse(
-                'Trying to reserve an object with invalid dates!',
-                $object,
-                _T("Reservation dates are not valid.", "objectslend")
-            );
-        }
-
-        $this->refuseConflict($object, $begin, $end);
 
         $rent = new LendRent($this->zdb);
-        $rent
-            ->setObjectId((int)$object->getId())
-            ->setAdherentId($member_id)
-            ->setState($state)
-            ->setDateBegin($begin . ' 00:00:00')
-            ->setDateForecast($end);
-        $this->inTransaction(function () use ($rent): void {
+        $this->inTransaction(function () use ($rent, $object, $begin, $end, $member_id, $state): void {
+            $object = $this->lock((int)$object->getId());
+            if (!$this->isReservable($object)) {
+                $this->refuse(
+                    'Trying to reserve an inactive object!',
+                    $object,
+                    _T("This object cannot be borrowed.", "objectslend")
+                );
+            }
+
+            if ($begin === null || $end === null || $begin < date('Y-m-d') || $end < $begin) {
+                $this->refuse(
+                    'Trying to reserve an object with invalid dates!',
+                    $object,
+                    _T("Reservation dates are not valid.", "objectslend")
+                );
+            }
+
+            $this->refuseConflict($object, $begin, $end);
+
+            $rent
+                ->setObjectId((int)$object->getId())
+                ->setAdherentId($member_id)
+                ->setState($state)
+                ->setDateBegin($begin . ' 00:00:00')
+                ->setDateForecast($end);
             $rent->store();
         });
         $this->emit(
@@ -549,16 +591,18 @@ class LendService
      */
     public function cancel(LendRent $rent, string $comments = ''): void
     {
-        if (!$this->canCancel($rent)) {
-            Analog::log(
-                'Trying to cancel reservation #' . $rent->getId() . ' without appropriate rights,'
-                . ' or not a reservation! (user ' . $this->login->login . ')',
-                Analog::WARNING
-            );
-            throw new LendException(_T("This reservation cannot be cancelled.", "objectslend"));
-        }
-
         $this->inTransaction(function () use ($rent, $comments): void {
+            $this->lock((int)$rent->getObjectId());
+            $rent->reload();
+            if (!$this->canCancel($rent)) {
+                Analog::log(
+                    'Trying to cancel reservation #' . $rent->getId() . ' without appropriate rights,'
+                    . ' or not a reservation! (user ' . $this->login->login . ')',
+                    Analog::WARNING
+                );
+                throw new LendException(_T("This reservation cannot be cancelled.", "objectslend"));
+            }
+
             $this->cancelRent($rent, $comments);
         });
         $this->emit(self::EVENT_CANCELLED, $rent);
@@ -574,7 +618,8 @@ class LendService
      */
     public function getFirstFreeDay(LendObject $object, int $days): string
     {
-        $begin = date('Y-m-d');
+        //an object in maintenance cannot be borrowed today, only reserved
+        $begin = $this->isAvailable($object) ? date('Y-m-d') : $this->addDays(date('Y-m-d'), 1);
         foreach ($this->getBusyPeriods($object) as $period) {
             $end = $this->addDays($begin, max(1, $days) - 1);
             if ($period['begin'] <= $end && $begin <= $period['end']) {
@@ -736,28 +781,33 @@ class LendService
      */
     public function giveBack(LendObject $object, ?int $location_id = null, string $comments = ''): void
     {
-        if (!$this->canGiveBack($object)) {
-            $this->refuse(
-                'Trying to return an object without appropriate rights!',
-                $object,
-                _T("You do not have rights to return objects!", "objectslend")
-            );
-        }
+        $returned = $this->inTransaction(function () use ($object, $location_id, $comments): array {
+            $object = $this->lock((int)$object->getId());
+            if (!$this->canGiveBack($object)) {
+                $this->refuse(
+                    'Trying to return an object without appropriate rights!',
+                    $object,
+                    _T("You do not have rights to return objects!", "objectslend")
+                );
+            }
 
-        if (
-            !$this->isLent($object)
-            || ($location_id !== null && !$this->isActiveLocation($location_id))
-        ) {
-            $this->refuse(
-                'Trying to return an object that is not lent or to an invalid location!',
-                $object,
-                _T("This object cannot be returned.", "objectslend")
-            );
-        }
+            if (
+                !$this->isLent($object)
+                || (
+                    $location_id !== null
+                    && $location_id !== $object->getLocationId()
+                    && !$this->isActiveLocation($location_id)
+                )
+            ) {
+                $this->refuse(
+                    'Trying to return an object that is not lent or to an invalid location!',
+                    $object,
+                    _T("This object cannot be returned.", "objectslend")
+                );
+            }
 
-        $returned = $this->inTransaction(
-            fn(): array => $this->closeRent((int)$object->getId(), $comments, $location_id)
-        );
+            return $this->closeRent((int)$object->getId(), $comments, $location_id);
+        });
         foreach ($returned as $rent) {
             $this->emit(self::EVENT_RETURNED, $rent);
         }
@@ -997,6 +1047,26 @@ class LendService
     }
 
     /**
+     * Make other operations on an object wait for the end of the transaction
+     *
+     * What they rely on, its current rent and busy days, has to be read again
+     * from there: another one may have just ended.
+     *
+     * @param int $object_id Object ID
+     *
+     * @return LendObject Object, as it is now
+     */
+    private function lock(int $object_id): LendObject
+    {
+        //an update locks the row, whatever the database is
+        $update = $this->zdb->update(LEND_PREFIX . LendObject::TABLE)
+            ->set([LendObject::PK => $object_id])
+            ->where([LendObject::PK => $object_id]);
+        $this->zdb->execute($update);
+        return $this->getObject($object_id);
+    }
+
+    /**
      * Run callback in a transaction
      *
      * When caller already runs a transaction, it is up to it to roll back
@@ -1032,15 +1102,17 @@ class LendService
     /**
      * Emit an event on a rent change
      *
-     * Rent is stored; when caller runs its own transaction, it is not
-     * committed yet.
+     * Once it is committed: nothing is emitted if the caller rolls back its
+     * own transaction.
      *
      * @param string   $name Event name, one of the EVENT_* constants
      * @param LendRent $rent Rent
      */
     private function emit(string $name, LendRent $rent): void
     {
-        $this->emitter->dispatch(new GaletteEvent($name, $rent));
+        $this->zdb->afterCommit(function () use ($name, $rent): void {
+            $this->emitter->dispatch(new GaletteEvent($name, $rent));
+        });
     }
 
     /**

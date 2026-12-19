@@ -20,8 +20,8 @@ use function Safe\scandir;
 /**
  * Other photos of an object, next to its main one
  *
- * Files are stored as {id}-{position}.{ext}; positions are never reused while photos remain,
- * so a photo keeps its address.
+ * Files are stored as {id}-{position}.{ext}; a photo keeps its position, so its address, when
+ * others are removed, and one added along with removals does not take the position of a removed one.
  *
  * @author Johan Cwiklinski <johan@x-tnd.be>
  */
@@ -32,6 +32,9 @@ class ObjectGallery
 
     /** @var array<int, ObjectPicture> */
     private array $pictures;
+
+    /** Highest position used so far, removed photos included */
+    private int $last = 0;
 
     /**
      * Default constructor
@@ -55,6 +58,7 @@ class ObjectGallery
                 $picture = new ObjectPicture($this->object_id, $position);
                 if ($picture->hasPicture()) {
                     $this->pictures[$position] = $picture;
+                    $this->last = $position;
                 }
             }
         }
@@ -165,8 +169,8 @@ class ObjectGallery
      */
     private function getNextPosition(): int
     {
-        $positions = array_keys($this->getPictures());
-        return $positions === [] ? 1 : max($positions) + 1;
+        $this->getPictures();
+        return ++$this->last;
     }
 
     /**

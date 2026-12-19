@@ -184,12 +184,16 @@ class ImagesController extends GaletteRoutingTestCase
         $this->assertSame(ObjectGallery::MAX_PICTURES, $gallery->count());
         $this->assertFalse($gallery->canAdd());
 
-        //no more upload field
+        //photos can still be replaced
         $this->logSuperAdmin();
         $form = (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_object_edit', route_args: ['id' => (string)$this->object_id])
         )->getBody();
-        $this->assertStringNotContainsString('id="pictures_file"', $form);
+        $this->assertStringContainsString('id="pictures_file"', $form);
+        $this->postObject(['del_pictures' => ['8']], [$this->uploadedFile()]);
+        $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+        //the new one does not take the address of the removed one
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 9], array_keys((new ObjectGallery($this->object_id))->getPictures()));
 
         //and they go away with the object
         (new LendObject($this->zdb, $this->object_id))->delete();

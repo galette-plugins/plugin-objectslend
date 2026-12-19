@@ -86,7 +86,7 @@ class CsvController extends GCsvController
     {
         [$from, $to] = Statistics::getBounds(
             period: $period ?? Statistics::LAST_MONTHS,
-            first_day: Statistics::getFirstDay($this->zdb),
+            first_day: Statistics::getFirstDay($this->zdb, borrowed: false),
             today: new DateTimeImmutable('today')
         );
 

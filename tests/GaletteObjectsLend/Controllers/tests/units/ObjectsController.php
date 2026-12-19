@@ -563,7 +563,8 @@ class ObjectsController extends GaletteRoutingTestCase
             'price' => '',
             'rent_price' => '',
             'dimension' => '',
-            'weight' => ''
+            'weight' => '',
+            'is_active' => '1'
         ]);
         $test_response = $this->app->handle($request);
         $this->assertSame(301, $test_response->getStatusCode());
@@ -582,6 +583,7 @@ class ObjectsController extends GaletteRoutingTestCase
     {
         $object = $this->addObject();
         $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+        $this->assertTrue($object->isActive());
         $this->assertNull($object->getLocationId());
         $this->assertFalse($object->isInMaintenance());
         $this->assertNull($object->getRentId());
@@ -1463,6 +1465,120 @@ class ObjectsController extends GaletteRoutingTestCase
     }
 
     /**
+     * A reservation is picked up by its borrower only, and paid from the day it is
+     */
+    public function testPickupPage(): void
+    {
+        $this->setPrefs(member_rent: true);
+        $member_one = $this->getMemberOne();
+        $member_two = $this->getMemberTwo();
+        $object = new LendObject($this->zdb, $this->object_id);
+        $object->setRentPrice(2.0)->setPricePerDay(price_per_day: true);
+        $object->store();
+
+        $rent = new LendRent($this->zdb);
+        $rent
+            ->setObjectId($this->object_id)
+            ->setAdherentId($member_one->id)
+            ->setState(LendRent::STATE_RESERVED)
+            ->setDateBegin(date('Y-m-d', strtotime('-1 day')) . ' 00:00:00')
+            ->setDateForecast(date('Y-m-d', strtotime('+1 day')));
+        $rent->store();
+        $request = $this->lendPageRequest('take')->withQueryParams(['reservation' => (string)$rent->getId()]);
+
+        //staff: borrower is selected, two days are left out of three
+        $this->logSuperAdmin();
+        $body = (string)$this->app->handle($request)->getBody();
+        $this->assertStringContainsString('Reserved from', $body);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="id_adh"[^>]*value="' . $member_one->id . '"/', $body);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="amount"[^>]*value="4(\.0+)?"/', $body);
+        $this->login->logout();
+
+        //another member does not see it, and its days are taken
+        $this->logMember($this->dataAdherentTwo());
+        $this->assertNotSame($member_one->id, $member_two->id);
+        $body = (string)$this->app->handle($request)->getBody();
+        $this->assertStringNotContainsString('Reserved from', $body);
+        $this->assertStringContainsString(htmlspecialchars('"' . date('Y-m-d') . '":"reserved"'), $body);
+        $this->expectNoLogEntry();
+    }
+
+    /**
+     * An object in maintenance is reserved from tomorrow
+     */
+    public function testReservePageInMaintenance(): void
+    {
+        $object = new LendObject($this->zdb, $this->object_id);
+        $object->setInMaintenance(in_maintenance: true);
+        $object->store();
+
+        $this->logSuperAdmin();
+        $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
+        $this->assertMatchesRegularExpression(
+            '/id="date_begin"[^>]*value="' . preg_quote($this->localDay(1), '/') . '"/',
+            $body
+        );
+    }
+
+    /**
+     * An object comes back to its location, even if it is no longer active
+     */
+    public function testReturnToInactiveLocation(): void
+    {
+        $this->lendObject($this->getMemberOne()->id);
+        $object = new LendObject($this->zdb, $this->object_id);
+        $object->setLocationId($this->location_id);
+        $object->store();
+        $location = new LendLocation($this->zdb, $this->location_id);
+        $location->setActive(active: false)->store();
+
+        $this->logSuperAdmin();
+        $body = (string)$this->app->handle($this->lendPageRequest('return'))->getBody();
+        $this->assertMatchesRegularExpression('/<option\s+value="' . $this->location_id . '"[^>]*selected/', $body);
+
+        $test_response = $this->app->handle($this->returnRequest(['location_id' => (string)$this->location_id]));
+        $this->assertSame(301, $test_response->getStatusCode());
+        $this->expectFlashData(['success_detected' => ['Test object has been returned :)']]);
+        $this->assertNull($this->getObjectRentId());
+        $this->assertSame($this->location_id, (new LendObject($this->zdb, $this->object_id))->getLocationId());
+    }
+
+    /**
+     * Anything that is not an amount is refused, and an emptied one is none
+     */
+    public function testInvalidAmounts(): void
+    {
+        $object = $this->addObject(['deposit' => '1 012,50']);
+        $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+        $this->assertSame(1012.5, $object->getDeposit());
+
+        $post = function (string $deposit) use ($object): float {
+            $request = $this->createRequest(
+                route_name: 'objectslend_object_action_edit',
+                route_args: ['id' => (string)$object->getId()],
+                method: 'POST'
+            )->withParsedBody([
+                'name' => 'New object',
+                'description' => '',
+                'serial' => '',
+                'price' => '',
+                'rent_price' => '',
+                'deposit' => $deposit,
+                'dimension' => '',
+                'weight' => ''
+            ]);
+            $this->assertSame(301, $this->app->handle($request)->getStatusCode());
+            return (new LendObject($this->zdb, (int)$object->getId()))->getDeposit();
+        };
+        foreach (['12,5,0', '-3', 'ten', '1e3'] as $invalid) {
+            $this->assertSame(1012.5, $post($invalid));
+            $this->expectFlashData(['error_detected' => ['Amount must be a positive number']]);
+        }
+        $this->assertSame(0.0, $post(''));
+        $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+    }
+
+    /**
      * Amounts are shown and entered with the currency of the instance
      */
     public function testCurrency(): void
@@ -1683,6 +1799,12 @@ class ObjectsController extends GaletteRoutingTestCase
             $object->setCategoryId($tools);
             $object->store();
             $this->assertStringNotContainsString('name="category_filter"', $list());
+
+            //unless another object has none
+            $other = new LendObject($this->zdb);
+            $other->setName('Rope');
+            $other->store();
+            $this->assertStringContainsString('name="category_filter"', $list());
 
             $other = new LendObject($this->zdb);
             $other->setName('Board game');

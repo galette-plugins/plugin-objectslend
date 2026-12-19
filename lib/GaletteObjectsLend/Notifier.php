@@ -226,7 +226,7 @@ final readonly class Notifier
         $sent = 0;
         foreach ((new Repository\Rents($this->zdb))->getToRemind() as $rent) {
             if ($this->notify(self::TEXT_REMINDER, $rent)) {
-                $rent->setDateReminder(date('Y-m-d'))->store();
+                $rent->setDateReminder(date('Y-m-d'))->storeNotices();
                 ++$sent;
             }
         }
@@ -260,7 +260,7 @@ final readonly class Notifier
     public function notifyOverdue(LendRent $rent): bool
     {
         if ($this->notify(self::TEXT_OVERDUE, $rent)) {
-            $rent->setDateOverdueNotice(date('Y-m-d'))->store();
+            $rent->setDateOverdueNotice(date('Y-m-d'))->storeNotices();
             return true;
         }
         return false;

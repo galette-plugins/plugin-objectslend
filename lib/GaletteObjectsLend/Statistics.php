@@ -55,6 +55,8 @@ final class Statistics
     private int $returned_days = 0;
     /** @var array<int, array{borrowings: int, days: int}> */
     private array $by_object = [];
+    /** @var array<int, list<array{DateTimeImmutable, DateTimeImmutable}>> First and last days of borrowings, by object */
+    private array $spans = [];
     /** @var array<string, int> */
     private array $by_month = [];
 
@@ -85,6 +87,9 @@ final class Statistics
         foreach ($rents as $rent) {
             $this->count($rent);
         }
+        foreach ($this->spans as $object_id => $spans) {
+            $this->by_object[$object_id]['days'] = $this->distinctDays($spans);
+        }
     }
 
     /**
@@ -106,6 +111,15 @@ final class Statistics
         $today = ($today ?? new DateTimeImmutable())->setTime(0, 0);
         [$from, $to] = self::getBounds($period, self::getFirstDay($zdb), $today);
 
+        $categories = [];
+        $active = [];
+        $select = $zdb->select(LEND_PREFIX . LendCategory::TABLE)
+            ->columns([LendCategory::PK, 'name', 'is_active']);
+        foreach ($zdb->execute($select) as $row) {
+            $categories[(int)$row[LendCategory::PK]] = (string)$row['name'];
+            $active[(int)$row[LendCategory::PK]] = (bool)$row['is_active'];
+        }
+
         $objects = [];
         $select = $zdb->select(LEND_PREFIX . LendObject::TABLE)
             ->columns([LendObject::PK, 'name', LendCategory::PK, 'price', 'is_active'])
@@ -119,15 +133,9 @@ final class Statistics
                 'name' => (string)$row['name'],
                 'category_id' => $row[LendCategory::PK] === null ? null : (int)$row[LendCategory::PK],
                 'price' => (float)$row['price'],
-                'active' => (bool)$row['is_active']
+                //as objects are: inactive when their category is
+                'active' => $row['is_active'] && ($active[(int)$row[LendCategory::PK]] ?? true)
             ];
-        }
-
-        $categories = [];
-        $select = $zdb->select(LEND_PREFIX . LendCategory::TABLE)
-            ->columns([LendCategory::PK, 'name']);
-        foreach ($zdb->execute($select) as $row) {
-            $categories[(int)$row[LendCategory::PK]] = (string)$row['name'];
         }
 
         $rents = [];
@@ -168,13 +176,16 @@ final class Statistics
     /**
      * Get first day an object was borrowed, if any
      *
-     * @param Db $zdb Database instance
+     * @param Db   $zdb      Database instance
+     * @param bool $borrowed Leave out reservations and requests, cancelled ones included
      */
-    public static function getFirstDay(Db $zdb): ?string
+    public static function getFirstDay(Db $zdb, bool $borrowed = true): ?string
     {
         $select = $zdb->select(LEND_PREFIX . LendRent::TABLE)
-            ->columns(['first' => new Expression('MIN(date_begin)')])
-            ->where(['state' => [LendRent::STATE_ONGOING, LendRent::STATE_RETURNED]]);
+            ->columns(['first' => new Expression('MIN(date_begin)')]);
+        if ($borrowed) {
+            $select->where(['state' => [LendRent::STATE_ONGOING, LendRent::STATE_RETURNED]]);
+        }
         $first = $zdb->execute($select)->current()['first'] ?? null;
         return $first === null ? null : substr((string)$first, 0, 10);
     }
@@ -439,9 +450,8 @@ final class Statistics
             default => new DateTimeImmutable($rent['forecast'] ?? $rent['begin'])
         };
 
-        $days = $this->days(max($begin, $this->from), min($end, $this->last));
         $this->by_object[$rent['object_id']] ??= ['borrowings' => 0, 'days' => 0];
-        $this->by_object[$rent['object_id']]['days'] += $days;
+        $this->spans[$rent['object_id']][] = [max($begin, $this->from), min($end, $this->last)];
 
         if ($begin >= $this->from && $begin <= $this->to) {
             ++$this->borrowings;
@@ -461,6 +471,28 @@ final class Statistics
                 ++$this->late;
             }
         }
+    }
+
+    /**
+     * Number of days an object was borrowed: one given back and borrowed again the same day counts once
+     *
+     * @param list<array{DateTimeImmutable, DateTimeImmutable}> $spans First and last days of borrowings
+     */
+    private function distinctDays(array $spans): int
+    {
+        usort($spans, fn(array $a, array $b): int => $a[0] <=> $b[0]);
+        $days = 0;
+        $counted = null;
+        foreach ($spans as [$first, $last]) {
+            if ($counted !== null && $first <= $counted) {
+                $first = $counted->modify('+1 day');
+            }
+            if ($last >= $first) {
+                $days += $this->days($first, $last);
+                $counted = $last;
+            }
+        }
+        return $days;
     }
 
     /**

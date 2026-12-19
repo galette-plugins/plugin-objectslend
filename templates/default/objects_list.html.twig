@@ -166,7 +166,6 @@
     {% endif %}
     <form id="filtre" method="POST" action="{{ url_for("objectslend_filter_objects") }}" class="ui form filters">
         <div class="ui secondary yellow segment">
-            {% set by_category = categories|length > 1 or filters.category_filter is not null %}
             <div class="{{ by_category ? 'three' : 'two' }} fields">
                 {{ lend.searchField(filters.filter_str) }}
                 <div class="field">
@@ -251,7 +250,7 @@
                     {{ _T("Expected return: %date", "objectslend")|replace({'%date': object.getDateForecast()}) }}
                 {% endif %}
             </div>
-            {% if object.getRentId() and (can('objectslend:lend') or login.id == object.getIdAdh()) %}
+            {% if object.getRentId() and (can('objectslend:lend') or (can_borrow and login.id == object.getIdAdh())) %}
                 <a class="ui bottom attached button" href="{{ url_for("objectslend_object_take", {"action": "return", "id": object.getId()}) }}">
                     <i class="share orange icon" aria-hidden="true"></i>
                     {{ _T("Give back", "objectslend") }}
@@ -413,7 +412,7 @@
                 {% endif %}
 
                 {% if not object.getRentId() %}
-                    {% if not object.isInMaintenance() and (lendsprefs.enable_member_rent_object or can('objectslend:lend')) %}
+                    {% if not object.isInMaintenance() and object.isActive() and (lendsprefs.enable_member_rent_object or can('objectslend:lend')) %}
                         {% set actions = [
                             {
                                 'label': _T("Take away", "objectslend"),
@@ -428,7 +427,7 @@
                             }
                         ]|merge(actions) %}
                     {% endif %}
-                {% elseif can('objectslend:lend') or login.id == object.getIdAdh() %}
+                {% elseif can('objectslend:lend') or (lendsprefs.enable_member_rent_object and login.id == object.getIdAdh()) %}
                     {% set actions = [
                         {
                             'label': _T("Give back", "objectslend"),

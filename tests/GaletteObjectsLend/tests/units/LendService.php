@@ -923,6 +923,75 @@ class LendService extends GaletteTestCase
     }
 
     /**
+     * What changed since an object or a rent was loaded is taken into account
+     */
+    public function testStale(): void
+    {
+        $member = $this->getMemberOne();
+        $this->logSuperAdmin();
+        $service = $this->getService();
+
+        //picked up while its cancellation was on its way
+        $reservation = $service->reserve(
+            object: $service->getObject($this->object_id),
+            date_begin: $this->day(0),
+            date_forecast: $this->day(1),
+            member_id: $member->id
+        );
+        $stale = new LendRent($this->zdb, (int)$reservation->getId());
+        $stale_object = $service->getObject($this->object_id);
+        $rent = null;
+        $service->take(object: $stale_object, member_id: $member->id, rent: $rent);
+        $this->assertInstanceOf(LendRent::class, $rent);
+        $this->assertSame($reservation->getId(), $rent->getId());
+        $this->events = [];
+        $this->assertRefused(
+            fn() => $service->cancel($stale),
+            'This reservation cannot be cancelled.',
+            'or not a reservation!'
+        );
+        $this->assertSame(LendRent::STATE_ONGOING, (new LendRent($this->zdb, (int)$rent->getId()))->getState());
+
+        //borrowed since it was loaded
+        $this->assertRefused(
+            fn() => $service->take(object: $stale_object, member_id: $member->id),
+            'This object cannot be borrowed.',
+            'unavailable object'
+        );
+
+        //given back while an email was sent
+        $late = new LendRent($this->zdb, (int)$rent->getId());
+        $service->giveBack($service->getObject($this->object_id));
+        $late->setDateOverdueNotice($this->day(0))->storeNotices();
+        $late = new LendRent($this->zdb, (int)$rent->getId());
+        $this->assertSame(LendRent::STATE_RETURNED, $late->getState());
+        $this->assertNotNull($late->getDateOverdueNotice());
+        $this->assertCount(1, $this->events);
+    }
+
+    /**
+     * Expected return has to be a date, not over yet
+     */
+    public function testTakeInvalidReturnDate(): void
+    {
+        $member = $this->getMemberOne();
+        $this->logSuperAdmin();
+        $service = $this->getService();
+        foreach (['someday', $this->day(-1)] as $date) {
+            $this->assertRefused(
+                fn() => $service->take(
+                    object: $service->getObject($this->object_id),
+                    date_forecast: $date,
+                    member_id: $member->id
+                ),
+                'Borrowing dates are not valid.',
+                'invalid expected return date'
+            );
+        }
+        $this->assertFalse($service->isLent($service->getObject($this->object_id)));
+    }
+
+    /**
      * Each rent change is emitted once stored, with the rent
      */
     public function testEvents(): void
