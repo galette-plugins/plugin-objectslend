@@ -6,8 +6,6 @@ description: Lend the equipment of your association, without spreadsheet or note
 Members choose an object and their dates. The association sees what is out,
 booked or late.
 
-Version 3.0 is in preparation, for Galette 1.4.
-
 ![The catalogue of objects, with their price and whether they are available](images/home/catalogue.png)
 
 ## Borrow now, or book for later
@@ -74,11 +72,9 @@ Locations, to know where each object is.
 
 All the texts can be changed in Galette.
 
-## Coming soon to your Galette
+## Ready for your Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 will be released for
-Galette 1.4. Until then, the button at the top of this page downloads the current
-version, for Galette 1.3: it is the one the documentation describes.
+ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 1.4.
 
 **[Read the documentation](documentation.html)** [Ask a question](https://github.com/galette-plugins/plugin-objectslend/issues)
 
