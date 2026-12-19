@@ -16,7 +16,7 @@ use Galette\Core\Login;
 use Galette\Core\Preferences;
 use GaletteObjectsLend\Entity\LendCategory;
 use GaletteObjectsLend\Entity\LendObject;
-use GaletteObjectsLend\LendPreferences;
+use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\Filters\CategoriesList;
 use GaletteObjectsLend\Filters\ObjectsList;
 use Laminas\Db\ResultSet\ResultSet;
@@ -115,11 +115,17 @@ class Categories extends AbstractRepository
 
         //categories of filtered objects only
         if ($this->filters->objects_filters instanceof ObjectsList) {
+            //availability filters need objects current rent
+            $select->join(
+                name: ['r' => PREFIX_DB . LEND_PREFIX . LendRent::TABLE],
+                on: 'o.' . LendRent::PK . '=r.' . LendRent::PK,
+                columns: [],
+                type: $select::JOIN_LEFT
+            );
             $objects = new Objects(
                 zdb: $this->zdb,
                 preferences: $this->preferences,
                 login: $this->login,
-                lendsprefs: new LendPreferences($this->preferences),
                 filters: $this->filters->objects_filters
             );
             $objects->applyFilters($select);

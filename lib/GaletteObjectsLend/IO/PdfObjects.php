@@ -15,11 +15,11 @@ use Galette\Core\Db;
 use Galette\Core\I18n;
 use Galette\Core\Logo;
 use Galette\IO\Pdf;
+use Galette\Util\Currency;
 use Galette\Util\Html;
 use Galette\Core\Preferences;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendCategory;
-use GaletteObjectsLend\LendPreferences;
 
 /**
  * Object labels PDF
@@ -29,29 +29,27 @@ use GaletteObjectsLend\LendPreferences;
 class PdfObjects extends Pdf
 {
     public const int LIST_FONT = self::FONT_SIZE - 2;
-    private readonly LendPreferences $lendsprefs;
 
     /**
      * Main constructor, set creator and author
      *
-     * @param Db              $zdb        Database instance
-     * @param Preferences     $prefs      Preferences
-     * @param I18n            $i18n       I18n instance
-     * @param Logo            $logo       Logo instance
-     * @param LendPreferences $lendsprefs Plugin preferences
-     * @param AccessControl   $access     Access control
+     * @param Db            $zdb      Database instance
+     * @param Preferences   $prefs    Preferences
+     * @param I18n          $i18n     I18n instance
+     * @param Logo          $logo     Logo instance
+     * @param AccessControl $access   Access control
+     * @param Currency      $currency Currency of the instance
      */
     public function __construct(
         private readonly Db $zdb,
         Preferences $prefs,
         I18n $i18n,
         Logo $logo,
-        LendPreferences $lendsprefs,
         private readonly AccessControl $access,
+        private readonly Currency $currency,
     ) {
         //TRANS: this is a filename
         $this->filename = _T('objects_cards', 'objectslend') . '.pdf';
-        $this->lendsprefs = $lendsprefs;
         parent::__construct($prefs, $i18n, $logo);
     }
 
@@ -123,7 +121,7 @@ class PdfObjects extends Pdf
             'rent_price' => _T("Borrow price", "objectslend"),
             'dimension' => _T("Dimensions", "objectslend"),
             'weight' => _T("Weight", "objectslend"),
-            'status' => _T("Status", "objectslend"),
+            'location' => _T("Location", "objectslend"),
             'date' => _T("Since", "objectslend"),
             'adherent' => _T("Member", "objectslend"),
             'forecast' => _T("Return", "objectslend")
@@ -153,13 +151,13 @@ class PdfObjects extends Pdf
         $widths = [
             'checkbox' => 5,
             'name' => 33,
-            'description' => 45,
+            'description' => 37,
             'serial' => 21,
-            'price' => 17,
-            'rent_price' => 17,
+            'price' => 21,
+            'rent_price' => 21,
             'dimension' => 28,
             'weight' => 16,
-            'status' => 26,
+            'location' => 26,
             'date' => 22,
             'adherent' => 26,
             'forecast' => 22
@@ -171,7 +169,8 @@ class PdfObjects extends Pdf
         $this->drawListHeader($widths);
 
         //objects come ordered by category: a heading, and the previous
-        //category subtotal, each time it changes
+        //category subtotal, each time it changes; none when no object has one
+        $grouped = array_filter($objects, fn($object) => $object->getCategoryId() !== null) !== [];
         $current_category = null;
         $sum_price = 0;
         $grant_total = 0;
@@ -180,13 +179,13 @@ class PdfObjects extends Pdf
         foreach ($objects as $object) {
             $category_id = (int)$object->getCategoryId();
             if (
-                $this->lendsprefs->isEnabled(LendPreferences::VIEW_CATEGORY)
+                $grouped
                 && $current_category !== $category_id
             ) {
                 $this->setFont('B');
 
                 if ($show_prices && $sum_price > 0) {
-                    $this->text(text: number_format(num: $sum_price, decimals: 2, decimal_separator: ',', thousands_separator: ''), w: $subtotal_width, align: 'R');
+                    $this->text(text: $this->currency->format($sum_price), w: $subtotal_width, align: 'R');
                     $sum_price = 0;
                 }
 
@@ -212,8 +211,10 @@ class PdfObjects extends Pdf
             }
 
             $fill = null;
-            if (!$object->inStock()) {
+            if ($object->getRentId() !== null) {
                 $fill = $row % 2 == 0 ? '#ffbd40' : '#ffd687';
+            } elseif ($object->isInMaintenance()) {
+                $fill = $row % 2 == 0 ? '#c8c8c8' : '#e0e0e0';
             }
             $row++;
 
@@ -222,18 +223,8 @@ class PdfObjects extends Pdf
                 'name' => [$object->getName(), 'L'],
                 'description' => [$this->oneLine($object->getDescriptionHtml()), 'L'],
                 'serial' => [$object->getSerialNumber(), 'L'],
-                'price' => [number_format(
-                    num: $object->getPrice(),
-                    decimals: 2,
-                    decimal_separator: ',',
-                    thousands_separator: ' '
-                ), 'R'],
-                'rent_price' => [number_format(
-                    num: $object->getRentPrice(),
-                    decimals: 2,
-                    decimal_separator: ',',
-                    thousands_separator: ' '
-                ), 'R'],
+                'price' => [$this->currency->format($object->getPrice()), 'R'],
+                'rent_price' => [$this->currency->format($object->getRentPrice()), 'R'],
                 'dimension' => [$object->getDimension(), 'L'],
                 'weight' => [number_format(
                     num: $object->getWeight(),
@@ -241,15 +232,15 @@ class PdfObjects extends Pdf
                     decimal_separator: ',',
                     thousands_separator: ' '
                 ), 'R'],
-                'status' => [$object->getStatusText(), 'L'],
+                'location' => [$object->getLocationName() ?? '', 'L'],
                 'date' => [$object->getDateBegin(), 'L'],
                 'adherent' => [$object->getMemberName(), 'L'],
                 'forecast' => [$object->getDateForecast(), 'L']
             ];
             foreach ($cells as $key => [$value, $align]) {
-                $value = $key === 'checkbox' ? $value : $this->cut($value, $widths[$key]);
-                if ($key === 'rent_price') {
-                    $value .= '€';
+                //amounts are never cut: a cell that does not wrap compresses them if needed
+                if (!in_array($key, ['checkbox', 'price', 'rent_price'], strict: true)) {
+                    $value = $this->cut($value, $widths[$key]);
                 }
                 $this->text(
                     text: $value,
@@ -269,10 +260,10 @@ class PdfObjects extends Pdf
         }
 
         if ($show_prices) {
-            $this->text(text: number_format(num: $sum_price, decimals: 2, decimal_separator: ',', thousands_separator: ''), w: $subtotal_width, align: 'R');
+            $this->text(text: $this->currency->format($sum_price), w: $subtotal_width, align: 'R');
             $this->ln();
             $this->text(
-                text: _T("Total:", "objectslend") . ' ' . number_format(num: $grant_total, decimals: 2, decimal_separator: ',', thousands_separator: ''),
+                text: _T("Total:", "objectslend") . ' ' . $this->currency->format($grant_total),
                 w: $subtotal_width,
                 align: 'R'
             );

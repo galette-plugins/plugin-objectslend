@@ -19,11 +19,12 @@ use Galette\Entity\Adherent;
 use GaletteObjectsLend\Entity\LendCategory;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
-use GaletteObjectsLend\Entity\LendStatus;
+use GaletteObjectsLend\Entity\LendLocation;
+use GaletteObjectsLend\Entity\ObjectGallery;
 use GaletteObjectsLend\Entity\ObjectPicture;
-use GaletteObjectsLend\LendPreferences;
 use GaletteObjectsLend\Filters\ObjectsList;
 use Laminas\Db\ResultSet\ResultSet;
+use Laminas\Db\Sql\Expression;
 use Laminas\Db\Sql\Select;
 
 /**
@@ -54,11 +55,16 @@ class Objects extends AbstractRepository
     public const int ORDERBY_PRICE = 2;
     public const int ORDERBY_RENTPRICE = 3;
     public const int ORDERBY_WEIGHT = 4;
-    public const int ORDERBY_STATUS = 5;
+    public const int ORDERBY_LOCATION = 5;
     public const int ORDERBY_BDATE = 6;
     public const int ORDERBY_FDATE = 7;
     public const int ORDERBY_MEMBER = 8;
     public const int ORDERBY_CATEGORY = 9;
+
+    public const int AVAILABILITY_AVAILABLE = 1;
+    public const int AVAILABILITY_BORROWED = 2;
+    public const int AVAILABILITY_OVERDUE = 3;
+    public const int AVAILABILITY_MAINTENANCE = 4;
 
     /** @var ObjectsList */
     protected \Galette\Core\Pagination $filters;
@@ -66,17 +72,15 @@ class Objects extends AbstractRepository
     /**
      * Default constructor
      *
-     * @param Db              $zdb         Database instance
-     * @param Preferences     $preferences Preferences instance
-     * @param Login           $login       Logged in instance
-     * @param LendPreferences $lendsprefs  Lends preferences instance
-     * @param ?ObjectsList    $filters     Filtering
+     * @param Db           $zdb         Database instance
+     * @param Preferences  $preferences Preferences instance
+     * @param Login        $login       Logged in instance
+     * @param ?ObjectsList $filters     Filtering
      */
     public function __construct(
         Db $zdb,
         Preferences $preferences,
         Login $login,
-        private readonly LendPreferences $lendsprefs,
         ?ObjectsList $filters = null
     ) {
         parent::__construct(
@@ -86,6 +90,42 @@ class Objects extends AbstractRepository
             entity: 'LendObject',
             filters: $filters ?? new ObjectsList($preferences)
         );
+    }
+
+    /**
+     * Tell which optional fields at least one of the objects fills
+     *
+     * A list shows a column only when one of its rows has something to put in it.
+     *
+     * @param array<LendObject> $objects Objects
+     *
+     * @return array<string, bool>
+     */
+    public static function getFilledFields(array $objects): array
+    {
+        $filled = [
+            'picture' => false,
+            'serial' => false,
+            'price' => false,
+            'rent_price' => false,
+            'dimension' => false,
+            'weight' => false,
+            'location' => false,
+            'date_forecast' => false,
+        ];
+
+        foreach ($objects as $object) {
+            $filled['picture'] = $filled['picture'] || $object->getPicture()->hasPicture();
+            $filled['serial'] = $filled['serial'] || $object->getSerialNumber() !== '';
+            $filled['price'] = $filled['price'] || $object->getPrice() > 0;
+            $filled['rent_price'] = $filled['rent_price'] || $object->getRentPrice() > 0 || $object->getDeposit() > 0;
+            $filled['dimension'] = $filled['dimension'] || $object->getDimension() !== '';
+            $filled['weight'] = $filled['weight'] || $object->getWeight() > 0;
+            $filled['location'] = $filled['location'] || $object->getLocationName() !== null;
+            $filled['date_forecast'] = $filled['date_forecast'] || $object->getDateForecast() !== '';
+        }
+
+        return $filled;
     }
 
     /**
@@ -128,16 +168,21 @@ class Objects extends AbstractRepository
             }
 
             $pictures = [];
+            $galleries = [];
             foreach ($ids as $id) {
                 $picture = new ObjectPicture($id);
                 if ($picture->hasPicture()) {
                     $pictures[$id] = $picture;
                 }
+                $gallery = new ObjectGallery((int)$id);
+                if ($gallery->count() > 0) {
+                    $galleries[$id] = $gallery;
+                }
             }
             //a rolled back transaction cannot restore files: remove them once changes are committed,
             //unless the transaction belongs to the caller
             if (!$need_transaction) {
-                $this->removePictures($pictures);
+                $this->removePictures($pictures, $galleries);
             }
 
             $update = $this->zdb->update(LEND_PREFIX . self::TABLE);
@@ -155,7 +200,7 @@ class Objects extends AbstractRepository
 
             if ($need_transaction) {
                 $this->zdb->commit();
-                $this->removePictures($pictures);
+                $this->removePictures($pictures, $galleries);
             }
         } catch (\Throwable $e) {
             if ($need_transaction && $this->zdb->inTransaction()) {
@@ -168,19 +213,25 @@ class Objects extends AbstractRepository
     /**
      * Remove objects pictures files
      *
-     * @param array<int, ObjectPicture> $pictures Pictures, by object id
+     * @param array<int, ObjectPicture> $pictures  Main pictures, by object id
+     * @param array<int, ObjectGallery> $galleries Other photos, by object id
      */
-    private function removePictures(array $pictures): void
+    private function removePictures(array $pictures, array $galleries): void
     {
         foreach ($pictures as $id => $picture) {
             if (!$picture->delete()) {
                 Analog::log('Unable to remove picture for object #' . $id, Analog::ERROR);
             }
         }
+        foreach ($galleries as $id => $gallery) {
+            if (!$gallery->removeAll()) {
+                Analog::log('Unable to remove other photos for object #' . $id, Analog::ERROR);
+            }
+        }
     }
 
     /**
-     * Builds the SELECT statement for objects with their current rent and their category
+     * Builds the SELECT statement for objects with their current rent, category and location
      */
     private function buildBaseSelect(): Select
     {
@@ -194,9 +245,9 @@ class Objects extends AbstractRepository
         );
 
         $select->join(
-            name: ['s' => PREFIX_DB . LEND_PREFIX . LendStatus::TABLE],
-            on: 'r.' . LendStatus::PK . '=s.' . LendStatus::PK,
-            columns: ['status_id', 'status_text', 'in_stock'],
+            name: ['l' => PREFIX_DB . LEND_PREFIX . LendLocation::TABLE],
+            on: 'o.' . LendLocation::PK . '=l.' . LendLocation::PK,
+            columns: ['location_name' => 'name'],
             type: $select::JOIN_LEFT
         );
 
@@ -210,7 +261,7 @@ class Objects extends AbstractRepository
         $select->join(
             name: ['c' => PREFIX_DB . LEND_PREFIX . LendCategory::TABLE],
             on: 'o.' . LendCategory::PK . '=c.' . LendCategory::PK,
-            columns: ['cat_active'   => 'is_active', 'cat_name' => 'name'],
+            columns: ['cat_active' => 'is_active', 'cat_name' => 'name', 'cat_rent_days' => 'rent_days'],
             type: $select::JOIN_LEFT
         );
 
@@ -231,6 +282,57 @@ class Objects extends AbstractRepository
             return new LendObject($this->zdb, $results->current());
         }
         return new LendObject($this->zdb);
+    }
+
+    /**
+     * Get objects a member currently holds, first expected back first
+     *
+     * @param int $member_id Member ID
+     *
+     * @return LendObject[]
+     */
+    public function getBorrowedBy(int $member_id): array
+    {
+        $select = $this->buildBaseSelect();
+        $select->where->equalTo('r.adherent_id', $member_id);
+        $select->where->isNotNull('o.' . LendRent::PK);
+        $select->order(['r.date_forecast', 'r.date_begin']);
+
+        $objects = [];
+        foreach ($this->zdb->execute($select) as $row) {
+            $objects[] = new LendObject($this->zdb, $row);
+        }
+        return $objects;
+    }
+
+    /**
+     * Count borrowed objects not returned at their expected return date
+     */
+    public function countOverdue(): int
+    {
+        $select = $this->zdb->select(LEND_PREFIX . self::TABLE, 'o');
+        $select->columns(['count' => new Expression('COUNT(1)')]);
+        $select->join(
+            name: ['r' => PREFIX_DB . LEND_PREFIX . LendRent::TABLE],
+            on: 'o.' . LendRent::PK . '=r.' . LendRent::PK,
+            columns: []
+        );
+        $this->whereOverdue($select);
+        return (int)$this->zdb->execute($select)->current()['count'];
+    }
+
+    /**
+     * Keep objects whose current rent should have ended before today
+     *
+     * The expected return day is a borrow day: an object is late from the next day on.
+     *
+     * @param Select $select Statement, rents joined as r
+     */
+    private function whereOverdue(Select $select): void
+    {
+        $select->where
+            ->isNotNull('o.' . LendRent::PK)
+            ->lessThan('r.date_forecast', date('Y-m-d'));
     }
 
     /**
@@ -256,7 +358,7 @@ class Objects extends AbstractRepository
             self::ORDERBY_PRICE => ['o.price'],
             self::ORDERBY_RENTPRICE => ['o.rent_price'],
             self::ORDERBY_WEIGHT => ['o.weight'],
-            self::ORDERBY_STATUS => ['s.status_text'],
+            self::ORDERBY_LOCATION => ['l.name'],
             self::ORDERBY_BDATE => ['r.date_begin'],
             self::ORDERBY_FDATE => ['r.date_forecast'],
             self::ORDERBY_MEMBER => ['a.nom_adh', 'a.prenom_adh'],
@@ -310,6 +412,23 @@ class Objects extends AbstractRepository
                 ->unnest();
         }
 
+        switch ($this->filters->availability_filter) {
+            case self::AVAILABILITY_AVAILABLE:
+                $select->where
+                    ->isNull('o.' . LendRent::PK)
+                    ->equalTo('o.in_maintenance', 0);
+                break;
+            case self::AVAILABILITY_BORROWED:
+                $select->where->isNotNull('o.' . LendRent::PK);
+                break;
+            case self::AVAILABILITY_OVERDUE:
+                $this->whereOverdue($select);
+                break;
+            case self::AVAILABILITY_MAINTENANCE:
+                $select->where->equalTo('o.in_maintenance', 1);
+                break;
+        }
+
         if ($this->filters->category_filter === -1) {
             $select->where->isNull('o.' . LendCategory::PK);
         } elseif ($this->filters->category_filter !== null) {
@@ -323,15 +442,11 @@ class Objects extends AbstractRepository
 
         switch ($this->filters->field_filter) {
             case self::FILTER_NAME:
-                if ($this->lendsprefs->isEnabled(LendPreferences::VIEW_DESCRIPTION)) {
-                    $select->where
-                        ->nest()
-                            ->addPredicate($this->contains('o.name', $search))
-                            ->orPredicate($this->contains('o.description', $search))
-                        ->unnest();
-                } else {
-                    $select->where($this->contains('o.name', $search));
-                }
+                $select->where
+                    ->nest()
+                        ->addPredicate($this->contains('o.name', $search))
+                        ->orPredicate($this->contains('o.description', $search))
+                    ->unnest();
                 break;
             case self::FILTER_SERIAL:
                 $select->where($this->contains('o.serial_number', $search));

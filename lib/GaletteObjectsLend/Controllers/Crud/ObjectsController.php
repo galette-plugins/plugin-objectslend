@@ -15,23 +15,27 @@ use Analog\Analog;
 use DI\Attribute\Inject;
 use GaletteObjectsLend\Filters\CategoriesList;
 use GaletteObjectsLend\Filters\ObjectsList;
-use GaletteObjectsLend\Filters\StatusList;
 use GaletteObjectsLend\Repository\Categories;
 use GaletteObjectsLend\Repository\Objects;
+use GaletteObjectsLend\Statistics;
 use GaletteObjectsLend\Repository\Rents;
-use GaletteObjectsLend\Repository\Status;
+use GaletteObjectsLend\Entity\LendLocation;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendRent;
 use GaletteObjectsLend\LendPreferences;
 use GaletteObjectsLend\LendException;
 use GaletteObjectsLend\LendService;
+use GaletteObjectsLend\Notifier;
 use Galette\Controllers\Crud\AbstractPluginController;
 use Galette\Entity\Adherent;
 use Galette\Entity\Contribution;
 use Galette\Repository\Members;
+use Galette\Util\Currency;
+use Galette\Util\QrCode;
 use Slim\Psr7\Request;
 use Slim\Psr7\Response;
 use Throwable;
+use Safe\DateTimeImmutable;
 
 /**
  * Objects controller
@@ -63,6 +67,9 @@ class ObjectsController extends AbstractPluginController
     #[Inject("Plugin Galette Objects Lend")]
     protected array $module_info;
 
+    #[Inject]
+    protected Currency $currency;
+
     /**
      * Default filter name, used to store filters in session
      */
@@ -77,6 +84,30 @@ class ObjectsController extends AbstractPluginController
     private function getFiltersKey(): string
     {
         return $this->getFilterName(self::getDefaultFilterName());
+    }
+
+    /**
+     * Session key of the chosen objects display
+     */
+    private function getDisplayKey(): string
+    {
+        return $this->getFiltersKey() . '_display';
+    }
+
+    /**
+     * Objects display: cards for members, a table for staff, unless they chose
+     *
+     * @return string One of 'cards' or 'table'
+     */
+    private function getDisplay(): string
+    {
+        $display = $this->session->{$this->getDisplayKey()} ?? null;
+        if ($display === 'cards' || $display === 'table') {
+            return $display;
+        }
+        return $this->accessControl->can('objectslend:edit') || $this->accessControl->can('objectslend:lend')
+            ? 'table'
+            : 'cards';
     }
 
     /**
@@ -133,7 +164,7 @@ class ObjectsController extends AbstractPluginController
      */
     #[Route(
         name: 'objectslend_objects',
-        pattern: '/objects[/{option:page|order|category}/{value:\d+}]'
+        pattern: '/objects[/{option:page|order|category|availability}/{value:\d+}]'
     )]
     public function list(Request $request, Response $response, ?string $option = null, int|string|null $value = null): Response
     {
@@ -154,6 +185,9 @@ class ObjectsController extends AbstractPluginController
                     }
                     $filters->category_filter = $value;
                     break;
+                case 'availability':
+                    $filters->availability_filter = $value == 0 ? null : $value;
+                    break;
             }
         }
 
@@ -162,7 +196,6 @@ class ObjectsController extends AbstractPluginController
             zdb: $this->zdb,
             preferences: $this->preferences,
             login: $this->login,
-            lendsprefs: $lendsprefs,
             filters: $filters
         );
         $list = $objects->getObjectsList(as_objects: true);
@@ -170,7 +203,7 @@ class ObjectsController extends AbstractPluginController
         $this->session->{$this->getFiltersKey()} = $filters;
 
         //assign pagination variables to the template and add pagination links
-        $filters->setViewCommonsFilters($lendsprefs, $this->view);
+        $filters->setViewCommonsFilters($this->view);
         $filters->setViewPagination($this->routeparser, $this->view, restricted: false);
 
         $cat_filters = new CategoriesList($this->preferences);
@@ -197,15 +230,34 @@ class ObjectsController extends AbstractPluginController
                 'require_dialog' => true,
                 'objects' => $list,
                 'nb_objects' => count($list),
+                'filled' => Objects::getFilledFields($list),
                 'filters' => $filters,
                 'lendsprefs' => $lendsprefs->toArray(),
                 'olendsprefs' => $lendsprefs,
                 'time' => time(),
                 'module_id' => $this->getModuleId(),
-                'categories' => $categories_list
+                'categories' => $categories_list,
+                'display' => $this->getDisplay(),
+                'nb_overdue' => $this->accessControl->can('objectslend:lend') ? $objects->countOverdue() : 0
             ]
         );
         return $response;
+    }
+
+    /**
+     * Objects not returned on time, from their own menu entry
+     *
+     * @param Request  $request  PSR Request
+     * @param Response $response PSR Response
+     */
+    #[Route(
+        name: 'objectslend_objects_overdue',
+        pattern: '/objects/overdue'
+    )]
+    public function overdue(Request $request, Response $response): Response
+    {
+        //a route of its own, or the objects list menu entry would be highlighted as well
+        return $this->list(request: $request, response: $response, option: 'availability', value: Objects::AVAILABILITY_OVERDUE);
     }
 
     /**
@@ -240,6 +292,10 @@ class ObjectsController extends AbstractPluginController
             if (isset($post['category_filter'])) {
                 $filters->category_filter = $post['category_filter'] === '' ? null : $post['category_filter'];
             }
+            //availability, empty for all
+            if (isset($post['availability_filter'])) {
+                $filters->availability_filter = $post['availability_filter'] === '' ? null : $post['availability_filter'];
+            }
             //activity to filter
             if (isset($post['active_filter'])) {
                 if (is_numeric($post['active_filter'])) {
@@ -260,30 +316,103 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Switch objects display between cards and a table
+     *
      * @param Request  $request  PSR Request
      * @param Response $response PSR Response
+     * @param string   $display  One of 'cards' or 'table'
+     */
+    #[Route(
+        name: 'objectslend_objects_display',
+        pattern: '/objects/display/{display:cards|table}'
+    )]
+    public function display(Request $request, Response $response, string $display): Response
+    {
+        $this->session->{$this->getDisplayKey()} = $display;
+
+        return $response
+            ->withStatus(302)
+            ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects'));
+    }
+
+    /**
+     * Object page: details, days taken, history and actions
+     *
+     * @param Request  $request  PSR Request
+     * @param Response $response PSR Response
+     * @param Notifier $notifier Emails to borrowers
      * @param int      $id       Object id
      */
     #[Route(
-        name: 'objectslend_show_object_lend',
-        pattern: '/object/show/{id:\d+}'
+        name: 'objectslend_object',
+        pattern: '/object/{id:\d+}'
     )]
-    public function show(Request $request, Response $response, int $id): Response
+    public function show(Request $request, Response $response, Notifier $notifier, int $id): Response
     {
-        $object = new LendObject($this->zdb, $id);
+        $lendsprefs = new LendPreferences($this->preferences);
+        $service = $this->getLendService($lendsprefs);
+        $object = $service->getObject($id);
 
+        if ($object->getId() === null || (!$object->isActive() && !$this->accessControl->can('objectslend:edit'))) {
+            $this->flash->addMessage(
+                'error_detected',
+                _T("This object does not exist.", "objectslend")
+            );
+
+            return $response
+                ->withStatus(302)
+                ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects'));
+        }
+
+        $can_lend = $this->accessControl->can('objectslend:lend');
+        $calendar = $service->getCalendar($object, $this->i18n->getLongID(noutf: true));
+        $month = $calendar->getFirstMonth($request->getQueryParams()['month'] ?? null);
+        $url = $this->getObjectUrl($object);
         $params = [
-            'page_title' => str_replace('%object', $object->getName(), _T('Rents list for %object', 'objectslend')),
+            'page_title' => $object->getName(),
             'object' => $object,
-            'rents' => (new Rents($this->zdb))->getForObject($id),
-            'time' => time(),
-            'ajax' => $this->isAjax($request)
+            'lendsprefs' => $lendsprefs->toArray(),
+            'olendsprefs' => $lendsprefs,
+            'module_id' => $this->getModuleId(),
+            'can_take' => $service->canTake() && $service->isAvailable($object),
+            'can_reserve' => $service->canTake() && $service->isReservable($object),
+            'can_give_back' => $service->isLent($object) && $service->canGiveBack($object),
+            //who borrowed and reserved objects is for staff only
+            'can_lend' => $can_lend,
+            'rents' => $can_lend ? (new Rents($this->zdb))->getForObject($id) : [],
+            //staff may tell the borrower of a late object
+            'late_rent' => $can_lend && $object->isOverdue() && $object->getRentId() !== null
+                ? new LendRent($this->zdb, $object->getRentId())
+                : null,
+            'can_notify' => $notifier->isEnabled(),
+            //how much the object is used, as on the statistics page
+            'statistics' => $can_lend
+                ? Statistics::load(
+                    zdb: $this->zdb,
+                    period: Statistics::LAST_MONTHS,
+                    locale: $this->i18n->getLongID(noutf: true),
+                    object: $id
+                )
+                : null,
+            'busy_periods' => $service->getBusyPeriods($object),
+            //as on the object card in PDF, to open the page from a label on the object
+            'qrcode' => new QrCode(
+                data: $url,
+                label: $object->getName(),
+                url: $url
+            ),
+            'calendar' => [
+                'months' => $calendar->getMonths($month),
+                'weekdays' => $calendar->getWeekDays(),
+                'previous' => $calendar->getPreviousMonth($month),
+                'next' => $calendar->getNextMonth($month)
+            ]
         ];
 
         // display page
         $this->view->render(
             $response,
-            $this->getTemplate('list_lent_object'),
+            $this->getTemplate('object'),
             $params
         );
         return $response;
@@ -322,6 +451,12 @@ class ObjectsController extends AbstractPluginController
                     ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects_print'));
             }
 
+            if (isset($post['csv_export'])) {
+                return $response
+                    ->withStatus(301)
+                    ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects_export'));
+            }
+
             throw new \RuntimeException('Does not know what to batch :(');
         } else {
             $this->flash->addMessage(
@@ -352,7 +487,10 @@ class ObjectsController extends AbstractPluginController
     )]
     public function edit(Request $request, Response $response, ?int $id = null, string $action = 'edit'): Response
     {
-        $object = new LendObject($this->zdb, $id);
+        //current rent is shown along with the object
+        $object = $id === null
+            ? new LendObject($this->zdb)
+            : (new Objects(zdb: $this->zdb, preferences: $this->preferences, login: $this->login))->getWithCurrentRent($id);
         //values posted before an error
         $data = $this->pullFormValues('objectslend_object_' . ($object->getId() ?? 'new'));
         if ($data !== null) {
@@ -368,16 +506,6 @@ class ObjectsController extends AbstractPluginController
             $title = _T("New object", "objectslend");
         }
 
-        $sfilter = new StatusList($this->preferences);
-        $sfilter->active_filter = \GaletteObjectsLend\Repository\Status::ACTIVE;
-        $statuses = new Status(
-            zdb: $this->zdb,
-            preferences: $this->preferences,
-            login: $this->login,
-            filters: $sfilter
-        );
-        $slist = $statuses->getStatusList(as_stt: true);
-
         $lendsprefs = new LendPreferences($this->preferences);
         $params = [
             'page_title'    => $title,
@@ -388,25 +516,10 @@ class ObjectsController extends AbstractPluginController
             'lendsprefs'    => $lendsprefs->toArray(),
             'olendsprefs'   => $lendsprefs,
             'categories'    => $categories_list,
-            'statuses'      => $slist,
+            'locations'     => $this->getEditLocations($object, $lendsprefs),
             'picture'       => $object->getPicture(),
             'html_editor'   => true
         ];
-
-        // members
-        $m = $this->factory->make(Members::class);
-        $members = $m->getDropdownMembers(
-            ($this->login->isSuperadmin() ? null : $this->login->id)
-        );
-
-        $params['members'] = [
-            'filters'   => $m->getFilters(),
-            'count'     => $m->getCount()
-        ];
-
-        if (count($members)) {
-            $params['members']['list'] = $members;
-        }
 
         // display page
         $this->view->render(
@@ -435,30 +548,23 @@ class ObjectsController extends AbstractPluginController
         $post = $request->getParsedBody();
 
         $object = new LendObject($this->zdb, $id);
-        $error_detected = [];
+        $error_detected = $this->fillObject($object, $post);
 
-        $this->fillObject($object, $post);
-
-        try {
-            $object->store();
-            $stored = true;
-        } catch (Throwable $e) {
-            Analog::log(
-                'Unable to store object #' . $object->getId() . ' | ' . $e->getMessage(),
-                Analog::ERROR
-            );
-            $stored = false;
+        $stored = false;
+        if ($error_detected === []) {
+            try {
+                $object->store();
+                $stored = true;
+            } catch (Throwable $e) {
+                Analog::log(
+                    'Unable to store object #' . $object->getId() . ' | ' . $e->getMessage(),
+                    Analog::ERROR
+                );
+                $error_detected[] = _T("Something went wrong saving object :(", "objectslend");
+            }
         }
 
         if ($stored) {
-            if (!empty($post['1st_status'])) {
-                try {
-                    $this->getLendService()->changeStatus($object, (int)$post['1st_status']);
-                } catch (LendException $e) {
-                    $error_detected[] = $e->getMessage();
-                }
-            }
-
             // picture upload
             $object->getPicture()->setMaxLength((new LendPreferences($this->preferences))->getUploadSize());
             if (!$object->getPicture()->upload($request->getUploadedFiles(), 'picture', $this->preferences)) {
@@ -474,8 +580,22 @@ class ObjectsController extends AbstractPluginController
                     );
                 }
             }
-        } else {
-            $error_detected[] = _T("Something went wrong saving object :(", "objectslend");
+
+            // other photos: removed first, to make room for new ones
+            $gallery = $object->getGallery() ?? throw new \LogicException('Stored object has no id.');
+            $del_pictures = array_map(intval(...), (array)($post['del_pictures'] ?? []));
+            if ($del_pictures !== [] && !$gallery->remove($del_pictures)) {
+                $error_detected[] = _T("Delete failed", "objectslend");
+            }
+            $error_detected = array_merge(
+                $error_detected,
+                $gallery->add(
+                    request_files: $request->getUploadedFiles(),
+                    key: 'pictures',
+                    preferences: $this->preferences,
+                    maxlength: (new LendPreferences($this->preferences))->getUploadSize()
+                )
+            );
         }
 
         if (count($error_detected)) {
@@ -513,13 +633,34 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Locations an object can be stored in: active ones, and its current one
+     *
+     * @param LendObject      $object     Object
+     * @param LendPreferences $lendsprefs Plugin preferences
+     *
+     * @return LendLocation[]
+     */
+    private function getEditLocations(LendObject $object, LendPreferences $lendsprefs): array
+    {
+        $locations = $this->getLendService($lendsprefs)->getLocations();
+        $current = $object->getLocationId();
+        if ($current !== null && !in_array($current, array_map(fn($location) => $location->getId(), $locations), strict: true)) {
+            $locations[] = new LendLocation($this->zdb, $current);
+        }
+        return $locations;
+    }
+
+    /**
      * Fill object from posted values
      *
      * @param LendObject          $object Object
      * @param array<string,mixed> $post   Posted values
+     *
+     * @return list<string> Errors
      */
-    private function fillObject(LendObject $object, array $post): void
+    private function fillObject(LendObject $object, array $post): array
     {
+        $errors = [];
         $object
             ->setName($post['name'])
             ->setDescription($post['description'])
@@ -528,61 +669,41 @@ class ObjectsController extends AbstractPluginController
             ->setSerialNumber($post['serial'])
             ->setPricePerDay(($post['price_per_day'] ?? false) == true)
             ->setDimension($post['dimension'])
+            ->setLocationId(empty($post['location_id']) ? null : (int)$post['location_id'])
+            ->setInMaintenance(($post['in_maintenance'] ?? false) == true)
             ->setActive(($post['is_active'] ?? false) == true);
         if ($post['price'] != '') {
-            //FIXME: better currency format handler
-            $object->setPrice((float)str_replace(' ', '', str_replace(',', '.', $post['price'])));
+            $price = $this->readAmount($post['price']);
+            $errors[] = $this->currency->checkDecimals($price, $object->getPrice());
+            $object->setPrice($price);
         }
         if ($post['rent_price'] != '') {
-            //FIXME: better currency format handler
-            $object->setRentPrice((float)str_replace(' ', '', str_replace(',', '.', $post['rent_price'])));
+            $rent_price = $this->readAmount($post['rent_price']);
+            $errors[] = $this->currency->checkDecimals($rent_price, $object->getRentPrice());
+            $object->setRentPrice($rent_price);
+        }
+        if (($post['deposit'] ?? '') != '') {
+            $deposit = $this->readAmount($post['deposit']);
+            $errors[] = $this->currency->checkDecimals($deposit, $object->getDeposit());
+            $object->setDeposit($deposit);
         }
         if ($post['weight'] != '') {
             //FIXME: better format handler
             $object->setWeight((float)str_replace(' ', '', str_replace(',', '.', $post['weight'])));
         }
+
+        //the same error may come from several amounts
+        return array_values(array_unique(array_filter($errors, fn(?string $error) => $error !== null)));
     }
 
     /**
-     * Update status action
+     * Read a posted amount
      *
-     * @param Request  $request  PSR Request
-     * @param Response $response PSR Response
-     * @param null|int $id       Object id for edit
-     * @param string   $action   Either add or edit
+     * @param string $amount Posted amount, possibly with spaces and a comma
      */
-    #[Route(
-        name: 'objectslend_object_updatestatus',
-        pattern: '/object/{id:\d+}/updatestatus',
-        methods: 'POST'
-    )]
-    public function doUpdateStatus(Request $request, Response $response, ?int $id = null, string $action = 'edit'): Response
+    private function readAmount(string $amount): float
     {
-        $post = $request->getParsedBody();
-
-        $object = new LendObject($this->zdb, $id);
-
-        try {
-            $this->getLendService()->changeStatus(
-                object: $object,
-                status_id: (int)($post['new_status'] ?? 0),
-                member_id: empty($post['new_adh']) ? null : (int)$post['new_adh'],
-                comments: $post['new_comment'] ?? ''
-            );
-            $this->flash->addMessage(
-                'success_detected',
-                _T("Status has been updated", "objectslend")
-            );
-        } catch (LendException $e) {
-            $this->flash->addMessage('error_detected', $e->getMessage());
-        }
-
-        return $response
-            ->withStatus(301)
-            ->withHeader(
-                'Location',
-                $this->routeparser->urlFor('objectslend_object_edit', ['id' => (string)$object->getId()])
-            );
+        return (float)str_replace([' ', ','], ['', '.'], $amount);
     }
 
     /**
@@ -666,6 +787,17 @@ class ObjectsController extends AbstractPluginController
     }
 
     /**
+     * Absolute URL of an object page
+     *
+     * @param LendObject $object Object
+     */
+    private function getObjectUrl(LendObject $object): string
+    {
+        return $this->preferences->getURL()
+            . $this->routeparser->urlFor('objectslend_object', ['id' => (string)$object->getId()]);
+    }
+
+    /**
      * Objects lends lend page
      *
      * @param Request  $request  PSR Request
@@ -688,12 +820,12 @@ class ObjectsController extends AbstractPluginController
                 : _T("Return a borrowed object", "objectslend")
             ),
             'time'          => time(),
-            'statuses'      => ($action == 'take'
-                ? (new Status($this->zdb, $this->preferences, $this->login))->getActiveTakeAwayStatuses()
-                : (new Status($this->zdb, $this->preferences, $this->login))->getActiveStockStatuses()),
             'lendsprefs'    => $lendsprefs->toArray(),
             'olendsprefs'   => $lendsprefs,
+            'terms'         => $lendsprefs->getTerms(),
             'ajax'          => $this->isAjax($request),
+            //who borrowed the object is for staff only
+            'can_lend'      => $this->accessControl->can('objectslend:lend'),
             'takeorgive'    => $action,
             'adh_selected'  => ($this->login->isSuperadmin() ? null : $this->login->id),
             'contribution'  => $this->factory->make(Contribution::class)
@@ -704,6 +836,7 @@ class ObjectsController extends AbstractPluginController
         $object = $service->getObject($id);
         $params['object'] = $object;
         $params['last_rent'] = $object->getRentId() !== null ? new LendRent($this->zdb, $object->getRentId()) : null;
+        $params['locations'] = $action == 'take' ? [] : $service->getLocations();
 
         if ($action == 'take') {
             if (!$service->canTake()) {
@@ -743,7 +876,7 @@ class ObjectsController extends AbstractPluginController
             }
             $params['require_calendar'] = true;
 
-            if (!$service->isAvailable($object)) {
+            if (!$service->isReservable($object)) {
                 //redirect to objects list
                 $this->flash->addMessage(
                     'warning_detected',
@@ -762,9 +895,42 @@ class ObjectsController extends AbstractPluginController
                     );
             }
 
-            $date_forecast = new \DateTime();
-            $date_forecast->add(new \DateInterval('P1D'));
+            //rent days include the first one
+            $days = max(1, $service->getDefaultRentDays($object));
+
+            //a reservation being picked up is not in the way
+            $reservation = null;
+            $reservation_id = $request->getQueryParams()['reservation'] ?? null;
+            if (is_numeric($reservation_id)) {
+                $reservation = new LendRent($this->zdb, (int)$reservation_id);
+                if ($reservation->getObjectId() !== $id || !$reservation->isPickupDay()) {
+                    $reservation = null;
+                }
+            }
+            //members asking staff can only borrow what has been accepted
+            if ($reservation === null && $service->mustRequest()) {
+                $reservation = $service->getPickup($object, (int)$this->login->id);
+            }
+
+            if ($reservation !== null) {
+                $date_begin = new DateTimeImmutable();
+                $date_forecast = new DateTimeImmutable($reservation->getRawDateForecast() ?? 'today');
+                $days = $reservation->getDays();
+                $params['adh_selected'] = $reservation->getAdherentId();
+            } else {
+                $date_begin = new DateTimeImmutable($service->getFirstFreeDay($object, $days));
+                $date_forecast = $date_begin->modify('+' . ($days - 1) . ' days');
+            }
+            $params['reservation'] = $reservation;
+            $calendar = $service->getCalendar($object, $this->i18n->getLongID(noutf: true), $reservation?->getId());
+            $params['busy_days'] = $calendar->getBusyDays();
+            $params['available_now'] = $service->isAvailable($object);
+            $params['date_begin'] = $date_begin->format(__('Y-m-d'));
             $params['date_forecast'] = $date_forecast->format(__('Y-m-d'));
+            $params['rent_days'] = $days;
+            $params['must_request'] = $reservation === null && $service->mustRequest();
+            $params['amount'] = $service->getAmount($object, $days);
+            $params['currency'] = $this->currency;
         } else {
             if (!$service->canGiveBack($object)) {
                 Analog::log(
@@ -777,6 +943,20 @@ class ObjectsController extends AbstractPluginController
                 $this->flash->addMessage(
                     'error_detected',
                     _T("You do not have rights to return objects!", "objectslend")
+                );
+
+                return $response
+                    ->withStatus(301)
+                    ->withHeader(
+                        'Location',
+                        $this->routeparser->urlFor('objectslend_objects')
+                    );
+            }
+
+            if (!$service->isLent($object)) {
+                $this->flash->addMessage(
+                    'warning_detected',
+                    _T("This object cannot be returned.", "objectslend")
                 );
 
                 return $response
@@ -802,6 +982,7 @@ class ObjectsController extends AbstractPluginController
      *
      * @param Request  $request  PSR Request
      * @param Response $response PSR Response
+     * @param Notifier $notifier Emails to borrowers
      * @param int      $id       Objects ID
      */
     #[Route(
@@ -809,29 +990,119 @@ class ObjectsController extends AbstractPluginController
         pattern: '/object/take/{id:\d+}',
         methods: 'POST'
     )]
-    public function doTake(Request $request, Response $response, int $id): Response
+    public function doTake(Request $request, Response $response, Notifier $notifier, int $id): Response
     {
         $post = $request->getParsedBody();
+
+        //terms are accepted in the form, which does not let it be sent without
+        if (
+            (new LendPreferences($this->preferences))->getTerms() !== ''
+            && empty($post['agreement'])
+        ) {
+            $this->flash->addMessage(
+                'error_detected',
+                _T("You must accept the terms to borrow an object.", "objectslend")
+            );
+            return $response
+                ->withStatus(301)
+                ->withHeader(
+                    'Location',
+                    $this->routeparser->urlFor('objectslend_object_take', ['action' => 'take', 'id' => (string)$id])
+                );
+        }
+
         $service = $this->getLendService();
         $object = $service->getObject($id);
+        $member_id = empty($post[Adherent::PK]) ? null : (int)$post[Adherent::PK];
+
+        $date_begin = trim($post['date_begin'] ?? '');
+
+        //staff accept members requests first; an accepted one is picked up as a reservation
+        if ($service->mustRequest() && $service->getPickup($object, (int)$this->login->id) === null) {
+            try {
+                $rent = $service->request(
+                    object: $object,
+                    date_begin: $date_begin,
+                    date_forecast: $post['expected_return'] ?? ''
+                );
+            } catch (LendException $e) {
+                $this->flash->addMessage('error_detected', $e->getMessage());
+                return $response
+                    ->withStatus(301)
+                    ->withHeader(
+                        'Location',
+                        $this->routeparser->urlFor('objectslend_object_take', ['action' => 'take', 'id' => (string)$id])
+                    );
+            }
+
+            $this->flash->addMessage(
+                'success_detected',
+                sprintf(
+                    //TRANS: %1$s is the object name, %2$s and %3$s are dates
+                    _T('Your request to borrow %1$s from %2$s to %3$s has been sent: you will be told once staff have answered.', 'objectslend'),
+                    $object->getName(),
+                    $rent->getDayBegin(),
+                    $rent->getDateForecast()
+                )
+            );
+            return $this->lendResponse($request, $response);
+        }
+
+        //borrowing starts later: reserve it
+        $today = [date('Y-m-d'), date(__('Y-m-d'))];
+        if ($date_begin !== '' && !in_array($date_begin, $today, strict: true)) {
+            try {
+                $rent = $service->reserve(
+                    object: $object,
+                    date_begin: $date_begin,
+                    date_forecast: $post['expected_return'] ?? '',
+                    member_id: $member_id
+                );
+            } catch (LendException $e) {
+                $this->flash->addMessage('error_detected', $e->getMessage());
+                return $response
+                    ->withStatus(301)
+                    ->withHeader(
+                        'Location',
+                        $this->routeparser->urlFor('objectslend_object_take', ['action' => 'take', 'id' => (string)$id])
+                    );
+            }
+
+            $this->flash->addMessage(
+                'success_detected',
+                sprintf(
+                    //TRANS: %1$s is the object name, %2$s and %3$s are dates
+                    _T('%1$s is reserved from %2$s to %3$s.', 'objectslend'),
+                    $object->getName(),
+                    $rent->getDayBegin(),
+                    $rent->getDateForecast()
+                )
+            );
+            $this->flashNotified($notifier->notify(Notifier::TEXT_RESERVED, $rent, $object));
+            return $this->lendResponse($request, $response);
+        }
 
         try {
             $contribution = $service->take(
                 object: $object,
-                status_id: (int)($post['status'] ?? 0),
                 date_forecast: $post['expected_return'] ?? null,
-                member_id: empty($post[Adherent::PK]) ? null : (int)$post[Adherent::PK],
-                rent_price: empty($post['rent_price'])
+                member_id: $member_id,
+                amount: ($post['amount'] ?? '') === ''
                     ? null
-                    //FIXME: better currency format handler
-                    : (float)str_replace([' ', ','], ['', '.'], $post['rent_price']),
+                    : $this->readAmount($post['amount']),
                 payment_type: empty($post['payment_type']) ? null : (int)$post['payment_type']
             );
         } catch (LendException $e) {
             $this->flash->addMessage('error_detected', $e->getMessage());
+            //back to the borrow page, to choose other days
             return $response
                 ->withStatus(301)
-                ->withHeader('Location', $this->routeparser->urlFor('objectslend_objects'));
+                ->withHeader(
+                    'Location',
+                    $service->canTake()
+                        ? $this->routeparser->urlFor('objectslend_object_take', ['action' => 'take', 'id' => (string)$id])
+                        : $this->routeparser->urlFor('objectslend_objects')
+                );
         }
 
         if ($contribution !== null) {
@@ -850,7 +1121,65 @@ class ObjectsController extends AbstractPluginController
             )
         );
 
+        $object = $service->getObject($id);
+        if ($object->getRentId() !== null) {
+            $this->flashNotified(
+                $notifier->notify(Notifier::TEXT_TAKEN, new LendRent($this->zdb, $object->getRentId()), $object)
+            );
+        }
+
         return $this->lendResponse($request, $response);
+    }
+
+    /**
+     * Tell an email has been sent to the borrower
+     *
+     * @param bool $sent Whether it has been
+     */
+    private function flashNotified(bool $sent): void
+    {
+        if ($sent) {
+            $this->flash->addMessage(
+                'success_detected',
+                _T("An email has been sent to the borrower.", "objectslend")
+            );
+        }
+    }
+
+    /**
+     * Tell the borrower of a late object, now
+     *
+     * @param Response $response PSR Response
+     * @param Notifier $notifier Emails to borrowers
+     * @param int      $id       Object ID
+     */
+    #[Route(
+        name: 'objectslend_object_donotify',
+        pattern: '/object/notify/{id:\d+}',
+        methods: 'POST'
+    )]
+    public function doNotify(Response $response, Notifier $notifier, int $id): Response
+    {
+        $object = $this->getLendService()->getObject($id);
+        if (
+            $object->isOverdue()
+            && $object->getRentId() !== null
+            && $notifier->notifyOverdue(new LendRent($this->zdb, $object->getRentId()))
+        ) {
+            $this->flash->addMessage(
+                'success_detected',
+                _T("A late return notice has been sent to the borrower.", "objectslend")
+            );
+        } else {
+            $this->flash->addMessage(
+                'error_detected',
+                _T("The late return notice has not been sent.", "objectslend")
+            );
+        }
+
+        return $response
+            ->withStatus(302)
+            ->withHeader('Location', $this->routeparser->urlFor('objectslend_object', ['id' => (string)$id]));
     }
 
     /**
@@ -872,7 +1201,11 @@ class ObjectsController extends AbstractPluginController
         $object = $service->getObject($id);
 
         try {
-            $service->giveBack($object, (int)($post['status'] ?? 0), trim($post['comments'] ?? ''));
+            $service->giveBack(
+                object: $object,
+                location_id: empty($post['location_id']) ? null : (int)$post['location_id'],
+                comments: trim($post['comments'] ?? '')
+            );
         } catch (LendException $e) {
             $this->flash->addMessage('error_detected', $e->getMessage());
             return $response
@@ -910,6 +1243,16 @@ class ObjectsController extends AbstractPluginController
             );
         }
 
+        //back to the borrowings page the object was returned from
+        if (is_numeric($post['borrowings_of'] ?? null)) {
+            return $response
+                ->withStatus(301)
+                ->withHeader(
+                    'Location',
+                    $this->routeparser->urlFor('objectslend_member_borrowings', ['id' => (string)(int)$post['borrowings_of']])
+                );
+        }
+
         return $response
             ->withStatus(301)
             ->withHeader(
@@ -925,13 +1268,9 @@ class ObjectsController extends AbstractPluginController
      */
     private function getLendService(?LendPreferences $lendsprefs = null): LendService
     {
-        return new LendService(
-            zdb: $this->zdb,
-            preferences: $this->preferences,
-            login: $this->login,
-            lendsprefs: $lendsprefs ?? new LendPreferences($this->preferences),
-            factory: $this->factory,
-            access: $this->accessControl
+        return $this->factory->make(
+            LendService::class,
+            ['lendsprefs' => $lendsprefs ?? new LendPreferences($this->preferences)]
         );
     }
 
@@ -1017,12 +1356,10 @@ class ObjectsController extends AbstractPluginController
     protected function doDelete(array $args, array $post): bool
     {
         $filters = $this->getFilters();
-        $lendsprefs = new LendPreferences($this->preferences);
         $objects = new Objects(
             zdb: $this->zdb,
             preferences: $this->preferences,
             login: $this->login,
-            lendsprefs: $lendsprefs,
             filters: $filters
         );
 

@@ -18,7 +18,7 @@ use Galette\Util\Html;
 /**
  * Object
  *
- * Information on the current rent (status, member, dates) and on the category
+ * Information on the current rent (member, dates), the category and the location
  * are only available when the object has been loaded from the Objects repository.
  *
  * @author Mélissa Djebel <melissa.djebel@gmx.net>
@@ -37,12 +37,14 @@ class LendObject
         'serial_number' => 'varchar(30)',
         'price' => 'decimal',
         'rent_price' => 'decimal',
+        'deposit' => 'decimal',
         'price_per_day' => 'boolean',
         'dimension' => 'varchar(100)',
         'weight' => 'decimal',
         'is_active' => 'boolean',
         'category_id' => 'int',
-        'nb_available' => 'int',
+        'location_id' => 'int',
+        'in_maintenance' => 'boolean',
     ];
     private ?int $object_id = null;
     private string $name = '';
@@ -50,19 +52,19 @@ class LendObject
     private string $serial_number = '';
     private float $price = 0.0;
     private float $rent_price = 0.0;
+    private float $deposit = 0.0;
     private bool $price_per_day = false;
     private string $dimension = '';
     private float $weight = 0.0;
     private bool $is_active = true;
     private ?int $category_id = null;
-    private int $nb_available = 1;
+    private ?int $location_id = null;
+    private bool $in_maintenance = false;
 
     //current rent
     private ?int $rent_id = null;
     private ?string $date_begin = null;
     private ?string $date_forecast = null;
-    private string $status_text = '';
-    private bool $in_stock = true;
     private ?int $id_adh = null;
     private string $nom_adh = '';
     private string $prenom_adh = '';
@@ -70,8 +72,13 @@ class LendObject
     //category
     private bool $cat_active = true;
     private ?string $cat_name = null;
+    private ?int $cat_rent_days = null;
+
+    //location
+    private ?string $location_name = null;
 
     private ?ObjectPicture $picture = null;
+    private ?ObjectGallery $gallery = null;
 
     /**
      * Default constructor
@@ -106,28 +113,32 @@ class LendObject
         $this->serial_number = (string)$r['serial_number'];
         $this->price = is_numeric($r['price']) ? (float)$r['price'] : 0.0;
         $this->rent_price = is_numeric($r['rent_price']) ? (float)$r['rent_price'] : 0.0;
+        $this->deposit = is_numeric($r['deposit'] ?? null) ? (float)$r['deposit'] : 0.0;
         $this->price_per_day = $r['price_per_day'] == '1';
         $this->dimension = (string)$r['dimension'];
         $this->weight = is_numeric($r['weight']) ? (float)$r['weight'] : 0.0;
         $this->is_active = $r['is_active'] == '1';
         $this->category_id = $r['category_id'] !== null ? (int)$r['category_id'] : null;
-        $this->nb_available = (int)$r['nb_available'];
         $this->rent_id = $r['rent_id'] !== null ? (int)$r['rent_id'] : null;
+        $this->location_id = isset($r['location_id']) ? (int)$r['location_id'] : null;
+        $this->in_maintenance = ($r['in_maintenance'] ?? '0') == '1';
 
         //category, when joined
         $this->cat_active = !isset($r['cat_active']) || $r['cat_active'] == '1';
         if (isset($r['cat_name']) && $r['cat_name'] !== '') {
             $this->cat_name = (string)$r['cat_name'];
         }
+        if (is_numeric($r['cat_rent_days'] ?? null)) {
+            $this->cat_rent_days = (int)$r['cat_rent_days'];
+        }
+
+        //location, when joined
+        if (isset($r['location_name']) && $r['location_name'] !== '') {
+            $this->location_name = (string)$r['location_name'];
+        }
 
         //current rent, when joined
         if ($this->rent_id !== null) {
-            if (isset($r['status_text'])) {
-                $this->status_text = (string)$r['status_text'];
-            }
-            if (isset($r['in_stock'])) {
-                $this->in_stock = (bool)$r['in_stock'];
-            }
             if (isset($r['date_begin'])) {
                 $this->date_begin = (string)$r['date_begin'];
             }
@@ -155,7 +166,7 @@ class LendObject
 
         foreach (array_keys($this->fields) as $k) {
             if (
-                ($k === 'is_active' || $k === 'price_per_day')
+                ($k === 'is_active' || $k === 'price_per_day' || $k === 'in_maintenance')
                 && $this->$k === false
             ) {
                 //Handle booleans for postgres ; bugs #18899 and #19354
@@ -202,6 +213,7 @@ class LendObject
                 $this->zdb->beginTransaction();
             }
             $picture = $this->getPicture();
+            $gallery = $this->getGallery();
             //remove rents
             $update = $this->zdb->update(LEND_PREFIX . self::TABLE)
                     ->set([LendRent::PK => null])
@@ -228,6 +240,9 @@ class LendObject
         if ($picture->hasPicture() && !$picture->delete()) {
             Analog::log('Unable to remove picture for object #' . $this->object_id, Analog::ERROR);
         }
+        if ($gallery !== null && !$gallery->removeAll()) {
+            Analog::log('Unable to remove other photos for object #' . $this->object_id, Analog::ERROR);
+        }
     }
 
     /**
@@ -240,6 +255,7 @@ class LendObject
         $this->object_id = null;
         $this->rent_id = null;
         $this->picture = null;
+        $this->gallery = null;
         $this->store();
     }
 
@@ -353,6 +369,25 @@ class LendObject
     public function setRentPrice(float $rent_price): self
     {
         $this->rent_price = $rent_price;
+        return $this;
+    }
+
+    /**
+     * Get deposit, asked when the object is picked up and given back on return
+     */
+    public function getDeposit(): float
+    {
+        return $this->deposit;
+    }
+
+    /**
+     * Set deposit
+     *
+     * @param float $deposit Deposit
+     */
+    public function setDeposit(float $deposit): self
+    {
+        $this->deposit = $deposit;
         return $this;
     }
 
@@ -478,6 +513,17 @@ class LendObject
     }
 
     /**
+     * Get other photos; null for an object not stored yet
+     */
+    public function getGallery(): ?ObjectGallery
+    {
+        if ($this->object_id === null) {
+            return null;
+        }
+        return $this->gallery ??= new ObjectGallery($this->object_id);
+    }
+
+    /**
      * Get current rent ID
      */
     public function getRentId(): ?int
@@ -486,19 +532,57 @@ class LendObject
     }
 
     /**
-     * Get current status text
+     * Get default number of borrow days of the object category
      */
-    public function getStatusText(): string
+    public function getCategoryRentDays(): ?int
     {
-        return $this->status_text;
+        return $this->cat_rent_days;
     }
 
     /**
-     * Is object in stock?
+     * Get storage location ID
      */
-    public function inStock(): bool
+    public function getLocationId(): ?int
     {
-        return $this->in_stock;
+        return $this->location_id;
+    }
+
+    /**
+     * Set storage location ID
+     *
+     * @param ?int $location_id Location ID, null for none
+     */
+    public function setLocationId(?int $location_id): self
+    {
+        $this->location_id = $location_id;
+        return $this;
+    }
+
+    /**
+     * Get storage location name
+     */
+    public function getLocationName(): ?string
+    {
+        return $this->location_name;
+    }
+
+    /**
+     * Is object in maintenance, and cannot be borrowed?
+     */
+    public function isInMaintenance(): bool
+    {
+        return $this->in_maintenance;
+    }
+
+    /**
+     * Set in maintenance
+     *
+     * @param bool $in_maintenance In maintenance
+     */
+    public function setInMaintenance(bool $in_maintenance): self
+    {
+        $this->in_maintenance = $in_maintenance;
+        return $this;
     }
 
     /**
@@ -515,6 +599,16 @@ class LendObject
     public function getDateForecast(): string
     {
         return $this->formatDate($this->date_forecast);
+    }
+
+    /**
+     * Is the object still borrowed after the expected return day of its current rent?
+     */
+    public function isOverdue(): bool
+    {
+        return $this->rent_id !== null
+            && $this->date_forecast !== null
+            && substr($this->date_forecast, 0, 10) < date('Y-m-d');
     }
 
     /**

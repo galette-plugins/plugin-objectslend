@@ -38,9 +38,6 @@ class PdfObject extends GaletteTestCase
      */
     public function testDescriptionImages(): void
     {
-        $lendsprefs = new \GaletteObjectsLend\LendPreferences($this->preferences);
-        $this->assertTrue($lendsprefs->isEnabled(\GaletteObjectsLend\LendPreferences::VIEW_DESCRIPTION));
-
         $object = new \GaletteObjectsLend\Entity\LendObject($this->zdb);
         $object->setName('An object');
         $object->setDescription(
@@ -51,11 +48,34 @@ class PdfObject extends GaletteTestCase
         //no picture of its own: any image in the card would come from the description
         $this->assertFalse($object->getPicture()->hasPicture());
 
-        $pdf = $this->container->make(\GaletteObjectsLend\IO\PdfObject::class, ['lprefs' => $lendsprefs]);
+        $pdf = $this->container->make(\GaletteObjectsLend\IO\PdfObject::class);
         $pdf->drawCards([$object]);
         $output = $pdf->getContents();
 
         $this->assertSame('%PDF', substr($output, 0, 4));
         $this->assertSame(0, substr_count($output, '/Subtype /Image'));
+    }
+
+    /**
+     * Test the card links to the object page
+     */
+    public function testQrCode(): void
+    {
+        $object = new \GaletteObjectsLend\Entity\LendObject($this->zdb);
+        $object->setName('A labelled object');
+        $object->setActive(active: true);
+        $object->store();
+        $id = (int)$object->getId();
+
+        $pdf = $this->container->make(\GaletteObjectsLend\IO\PdfObject::class);
+        $url = $pdf->getObjectUrl($object);
+        $this->assertSame($this->preferences->getURL() . '/plugins/objectslend/object/' . $id, $url);
+
+        $pdf->drawCards([$object]);
+        $output = $pdf->getContents();
+        $this->assertSame('%PDF', substr($output, 0, 4));
+        //the QR code is drawn, not embedded as an image
+        $this->assertSame(0, substr_count($output, '/Subtype /Image'));
+        $this->assertSame(1, $pdf->getNumPages());
     }
 }

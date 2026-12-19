@@ -26,7 +26,7 @@
                         label: _T("Description:", "objectslend")
                     } %}
 
-                    {% if lendsprefs.view_category %}
+                    {% if categories|length > 0 %}
                         {% set category_list_values = {(0): _T("--- Select a category ---", "objectslend")} %}
                         {% for categ in categories %}
                             {% set category_list_values = category_list_values + {(categ.getId()): categ.getName()} %}
@@ -47,19 +47,21 @@
                         label: _T("Serial number:", "objectslend")
                     } %}
 
-                    {% include "components/forms/text.html.twig" with {
-                        id: 'price',
-                        value: object.getPrice()|number_format(2, '.', ''),
-                        label: _T("Price:", "objectslend"),
-                        rightlabel: '€'
-                    } %}
+                    <div class="field">
+                        <label for="price">{{ _T("Price:", "objectslend") }}</label>
+                        {% include "components/forms/amount.html.twig" with {
+                            id: 'price',
+                            value: object.getPrice()
+                        } only %}
+                    </div>
 
-                    {% include "components/forms/text.html.twig" with {
-                        id: 'rent_price',
-                        value: object.getRentPrice()|number_format(2, '.', ''),
-                        label: _T("Borrow price:", "objectslend"),
-                        rightlabel: '€'
-                    } %}
+                    <div class="field">
+                        <label for="rent_price">{{ _T("Borrow price:", "objectslend") }}</label>
+                        {% include "components/forms/amount.html.twig" with {
+                            id: 'rent_price',
+                            value: object.getRentPrice()
+                        } only %}
+                    </div>
 
                     {% include "components/forms/checkbox.html.twig" with {
                         id: 'price_per_day',
@@ -69,11 +71,20 @@
                         checked: object.isPricePerDay()
                     } %}
 
+                    <div class="field">
+                        <label for="deposit">{{ _T("Deposit:", "objectslend") }}</label>
+                        {% include "components/forms/amount.html.twig" with {
+                            id: 'deposit',
+                            value: object.getDeposit()
+                        } only %}
+                        <div class="field-description">{{ _T("Asked when the object is picked up, and given back when it is returned. It is not recorded as a contribution.", "objectslend") }}</div>
+                    </div>
+
                     {% include "components/forms/text.html.twig" with {
                         id: 'dimension',
                         value: object.getDimension(),
                         label: _T("Dimensions:", "objectslend"),
-                        rightlabel: _T("Cm", "objectslend")
+                        placeholder: _T("e.g. 120 x 60 x 75 cm", "objectslend")
                     } %}
 
                     {% include "components/forms/text.html.twig" with {
@@ -83,17 +94,25 @@
                         rightlabel: _T("Kg", "objectslend")
                     } %}
 
+                    {% if locations|length > 0 or object.getLocationId() %}
+                        {{ lend.locationSelect('location_id', _T("Storage location:", "objectslend"), locations, object.getLocationId(), true) }}
+                    {% endif %}
+
+                    {% include "components/forms/checkbox.html.twig" with {
+                        id: 'in_maintenance',
+                        value: 1,
+                        label: _T("In maintenance:", "objectslend"),
+                        tip: _T("Object cannot be borrowed while it is in maintenance: repair, cleaning, missing piece...", "objectslend"),
+                        checked: object.isInMaintenance()
+                    } %}
+
                     {% include "components/forms/checkbox.html.twig" with {
                         id: 'is_active',
                         value: 1,
                         label: _T("Active:", "objectslend"),
+                        tip: _T("Uncheck once the object is withdrawn: sold, given, destroyed...", "objectslend"),
                         checked: object.isObjectActive()
                     } %}
-
-
-                    {% if not object.getId() %}
-                        {{ lend.statusSelect('1st_status', _T("Where is the object?", "objectslend"), statuses, 0) }}
-                    {% endif %}
                 </div>
 
                 <div class="ui basic center aligned fitted segment">
@@ -128,7 +147,7 @@
                         </span>
                     </div>
                     <div class="ui center aligned basic fitted segment">
-                        {{ lend.thumbnail("object", object.getId(), picture, olendsprefs, _T("Object's photo", "objectslend")) }}
+                        {{ lend.thumbnail("object", object.getId(), picture, _T("Object's photo", "objectslend")) }}
                     </div>
                     <div class="ui form">
                 {% if picture.hasPicture() %}
@@ -151,41 +170,83 @@
                     </div>
                 </div>
 
+                {% set gallery = object.getGallery() %}
+                <div class="ui segment">
+                    <div class="ui small header">
+                        {{ _T("Other photos", "objectslend") }}
+                        <span>
+                            {% include "components/forms/max_size.html.twig" with {
+                                max_size: olendsprefs.getUploadSize(),
+                                input_id: "pictures_file"
+                            } %}
+                        </span>
+                    </div>
+                {% if gallery and gallery.count() > 0 %}
+                    <div class="lend-gallery" style="display: flex; flex-wrap: wrap; gap: 1em; margin-bottom: 1em;">
+                    {% for position, other in gallery.getPictures() %}
+                        <div style="display: flex; flex-direction: column; align-items: center; gap: .5em;">
+                            {{ lend.thumbnail("object", object.getId(), other, _T("Photo %number of %object", "objectslend")|replace({'%number': loop.index + 1, '%object': object.getName()}), null, position, 72) }}
+                            <div class="ui checkbox">
+                                <input type="checkbox" name="del_pictures[]" id="del_pictures_{{ position }}" value="{{ position }}" form="objectform"/>
+                                <label for="del_pictures_{{ position }}">{{ _T("Delete") }}</label>
+                            </div>
+                        </div>
+                    {% endfor %}
+                    </div>
+                {% endif %}
+                    <div class="ui form">
+                {% if gallery is null or gallery.canAdd() %}
+                        <div class="field">
+                            <div class="ui fluid file action input">
+                                <input id="pictures_file" type="file" name="pictures[]" multiple accept="image/jpeg,image/png,image/gif,image/webp" form="objectform" aria-describedby="pictures_file-tip"/>
+                                <label for="pictures_file" class="ui button">
+                                    <i class="blue images icon" aria-hidden="true"></i>
+                                    {{ _T("Add photos", "objectslend") }}
+                                </label>
+                            </div>
+                        </div>
+                {% endif %}
+                        <p class="ui small text">
+                            {{ _T("Up to %count photos, shown on the object page after the main one.", "objectslend")|replace({'%count': constant('GaletteObjectsLend\\Entity\\ObjectGallery::MAX_PICTURES')}) }}
+                        </p>
+                    </div>
+                </div>
+
         {% if object.getId() %}
                 <div class="ui segment">
                     <a
-                        href="{{ url_for("objectslend_show_object_lend", {"id": object.getId()}) }}"
-                        class="ui fluid labeled icon button object_hist"
+                        href="{{ url_for("objectslend_object", {"id": object.getId()}) }}"
+                        class="ui fluid labeled icon button"
                     >
                         <i class="history icon" aria-hidden="true"></i>
-                        {{ _T("Show object lends", "objectslend") }} ({{ rents|length }})
+                        {{ _T("Object page and history", "objectslend") }} ({{ rents|length }})
                     </a>
                 </div>
 
-                <form action="{{ url_for("objectslend_object_updatestatus", {"id": object.getId()}) }}" method="post" class="ui form segment">
-                    <div class="ui small header">{{ _T("Change status", "objectslend") }}</div>
-                            {{ lend.statusSelect('new_status', _T("Status", "objectslend"), statuses, -1, 'stock') }}
-
-                            {% include "components/forms/text.html.twig" with {
-                                id: 'new_comment',
-                                value: '',
-                                label: _T("Comments", "objectslend"),
-                                size: 100,
-                                maxlength: 200
-                            } %}
-
-                            {% include 'components/forms/member_dropdown.html.twig' with {
-                                'id': 'new_adh',
-                                'label': _T("Member", "objectslend"),
-                                'value': null,
-                                'component_class': 'field'
-                            } %}
-
-                    <button type="submit" class="ui fluid labeled icon primary button action">
-                        <i class="exchange alternate icon" aria-hidden="true"></i> {{ _T("Change status", "objectslend") }}
-                    </button>
-                    <input type="hidden" name="object_id" value="{{ object.getId() }}">
-                </form>
+                <div class="ui segment">
+                    <div class="ui small header">{{ _T("Availability", "objectslend") }}</div>
+                    {% if object.getRentId() %}
+                        <p>
+                            <span class="ui orange label">{{ _T("Borrowed", "objectslend") }}</span>
+                            {{ _T("by %member since %date", "objectslend")|replace({'%member': object.getMemberName(), '%date': object.getDateBegin()}) }}
+                            {% if object.getDateForecast() != '' %}
+                                <br/>{{ _T("Expected return: %date", "objectslend")|replace({'%date': object.getDateForecast()}) }}
+                            {% endif %}
+                        </p>
+                        <a href="{{ url_for("objectslend_object_take", {"action": "return", "id": object.getId()}) }}" class="ui fluid labeled icon button">
+                            <i class="share orange icon" aria-hidden="true"></i> {{ _T("Give back", "objectslend") }}
+                        </a>
+                    {% elseif object.isInMaintenance() %}
+                        <p><span class="ui grey label">{{ _T("In maintenance", "objectslend") }}</span></p>
+                    {% else %}
+                        <p><span class="ui green label">{{ _T("Available", "objectslend") }}</span></p>
+                        {% if can('objectslend:lend') %}
+                            <a href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}" class="ui fluid labeled icon button">
+                                <i class="shopping basket icon" aria-hidden="true"></i> {{ _T("Lend object", "objectslend") }}
+                            </a>
+                        {% endif %}
+                    {% endif %}
+                </div>
         {% endif %}
             </div>
         </div>
@@ -195,9 +256,6 @@
 
 {% block javascripts %}
         <script nonce="{{ csp_nonce() }}" type="text/javascript">
-            {% include "elements/js/choose_adh.js.twig" with {js_chosen_id: '#new_adh'} %}
-            {% include "@PluginGaletteObjectslend/history_modal.js.twig" %}
-
             $(function() {
                 activateHtmlEditor($('#description'), true);
             });

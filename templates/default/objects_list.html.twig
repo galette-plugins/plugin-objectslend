@@ -9,6 +9,10 @@
 {% import "@PluginGaletteObjectslend/macros.twig" as lend %}
 
 {% set nb = nb_objects %}
+{% if display == 'cards' %}
+    {% set list_type = nb_objects > 0 ? 'cards' : 'empty' %}
+    {% set cards_columns = 'stackable four' %}
+{% endif %}
 
 {% set columns = [] %}
 
@@ -21,7 +25,7 @@
     ]) %}
 {% endif %}
 
-{% if olendsprefs.imagesInLists() %}
+{% if filled.picture %}
     {% set columns = columns|merge([
         {
             'label': _T("Picture"),
@@ -34,38 +38,44 @@
     {'label': _T("Name", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_NAME")},
 ]) %}
 
-{% if lendsprefs.view_serial %}
+{% if filled.serial %}
     {% set columns = columns|merge([
         {'label': _T("Serial", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_SERIAL")},
     ]) %}
 {% endif %}
 
-{% if lendsprefs.view_price %}
+{% if filled.price and can('objectslend:edit') %}
     {% set columns = columns|merge([
         {'label': _T("Price", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_PRICE")},
     ]) %}
 {% endif %}
 
-{% if lendsprefs.view_lend_price %}
+{% if filled.rent_price %}
     {% set columns = columns|merge([
         {'label': _T("Borrow price", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_RENTPRICE")},
     ]) %}
 {% endif %}
 
-{% if lendsprefs.view_dimension %}
+{% if filled.dimension %}
     {% set columns = columns|merge([
         {'label': _T("Dimensions", "objectslend")},
     ]) %}
 {% endif %}
 
-{% if lendsprefs.view_weight %}
+{% if filled.weight %}
     {% set columns = columns|merge([
         {'label': _T("Weight", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_WEIGHT")},
     ]) %}
 {% endif %}
 
+{% if filled.location %}
+    {% set columns = columns|merge([
+        {'label': _T("Location", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_LOCATION")},
+    ]) %}
+{% endif %}
+
 {% set columns = columns|merge([
-    {'label': _T("Status", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_STATUS")},
+    {'label': _T("Availability", "objectslend")},
     {
         'label': _T("Since", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_BDATE"),
         'collapse': true
@@ -73,7 +83,7 @@
     {'label': _T("By", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_MEMBER")},
 ]) %}
 
-{% if lendsprefs.view_date_forecast %}
+{% if filled.date_forecast %}
     {% set columns = columns|merge([
         {
             'label': _T("Return", "objectslend"), 'order': constant("GaletteObjectsLend\\Repository\\Objects::ORDERBY_FDATE"),
@@ -111,6 +121,26 @@
 {% endblock %}
 
 {% block infoline_actions %}
+    <div class="ui tiny basic buttons" role="group" aria-label="{{ _T("Display", "objectslend") }}">
+        <a
+            class="ui icon button tooltip{% if display == 'cards' %} active{% endif %}"
+            href="{{ url_for("objectslend_objects_display", {"display": "cards"}) }}"
+            title="{{ _T("Show as cards", "objectslend") }}"
+            {% if display == 'cards' %}aria-current="true"{% endif %}
+        >
+            <i class="th icon" aria-hidden="true"></i>
+            <span class="visually-hidden">{{ _T("Show as cards", "objectslend") }}</span>
+        </a>
+        <a
+            class="ui icon button tooltip{% if display == 'table' %} active{% endif %}"
+            href="{{ url_for("objectslend_objects_display", {"display": "table"}) }}"
+            title="{{ _T("Show as a table", "objectslend") }}"
+            {% if display == 'table' %}aria-current="true"{% endif %}
+        >
+            <i class="list icon" aria-hidden="true"></i>
+            <span class="visually-hidden">{{ _T("Show as a table", "objectslend") }}</span>
+        </a>
+    </div>
     {% if can('objectslend:edit') %}
     <a
             class="ui tiny labeled icon button"
@@ -123,9 +153,21 @@
 {% endblock %}
 
 {% block search %}
+    {% set overdue = constant('GaletteObjectsLend\\Repository\\Objects::AVAILABILITY_OVERDUE') %}
+    {% if nb_overdue > 0 and filters.availability_filter != overdue %}
+        <div class="ui warning icon message">
+            <i class="clock outline icon" aria-hidden="true"></i>
+            <div class="content">
+                <a href="{{ url_for("objectslend_objects_overdue") }}">
+                    {{ _Tn("%1$d object has not been returned on time", "%1$d objects have not been returned on time", nb_overdue, "objectslend")|format(nb_overdue) }}
+                </a>
+            </div>
+        </div>
+    {% endif %}
     <form id="filtre" method="POST" action="{{ url_for("objectslend_filter_objects") }}" class="ui form filters">
         <div class="ui secondary yellow segment">
-            <div class="{% if lendsprefs.view_category and categories|length > 0 %}three{% else %}two{% endif %} fields">
+            {% set by_category = categories|length > 1 or filters.category_filter is not null %}
+            <div class="{{ by_category ? 'three' : 'two' }} fields">
                 {{ lend.searchField(filters.filter_str) }}
                 <div class="field">
                     <label for="field_filter">{{ _T('in:') }}</label>
@@ -135,33 +177,28 @@
                         {% endfor %}
                     </select>
                 </div>
-                {% if lendsprefs.view_category and categories|length > 0 %}
-                    <div class="field">
-                        <label id="category_filter_label">{{ _T("Category:", "objectslend") }}</label>
-                        <div class="ui selection dropdown" aria-labelledby="category_filter_label">
-                            <input type="hidden" name="category_filter" value="{{ filters.category_filter }}"/>
-                            <i class="dropdown icon" aria-hidden="true"></i>
-                            <div class="default text">{{ _T("All") }}</div>
-                            <div class="menu">
-                                <div class="item" data-value="">
-                                    <img class="ui avatar image" src="{{ url_for("objectslend_photo", {"type": "category", "mode": "thumbnail", "id": 0}) }}" alt=""/>
-                                    {{ _T("All") }}
-                                </div>
-                                {% for categ in categories %}
-                                    <div class="item" data-value="{{ categ.getId() }}">
-                                        {% if lendsprefs.view_list_price_sum and lendsprefs.view_price and can('objectslend:edit') %}
-                                            <span class="description">{{ categ.getSum()|format_currency('EUR', {}, i18n.getWebID()) }}</span>
-                                        {% endif %}
-                                        <img class="ui avatar image" src="{{ url_for("objectslend_photo", {"type": "category", "mode": "thumbnail", "id": categ.getId()}) }}" alt=""/>
-                                        {{ categ.getName() }}
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    </div>
+                {% if by_category %}
+                <div class="field">
+                    <label for="category_filter">{{ _T("Category:", "objectslend") }}</label>
+                    <select name="category_filter" id="category_filter" class="ui dropdown nochosen">
+                        <option value="">{{ _T("All") }}</option>
+                        {% for categ in categories %}
+                            <option value="{{ categ.getId() }}"{% if categ.getId() == filters.category_filter %} selected="selected"{% endif %}>{{ categ.getName() }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 {% endif %}
             </div>
-            <div class="two fields last-child">
+            <div class="three fields last-child">
+                <div class="field">
+                    <label for="availability_filter">{{ _T("Availability:", "objectslend") }}</label>
+                    <select name="availability_filter" id="availability_filter" class="ui dropdown nochosen">
+                        <option value="">{{ _T("All") }}</option>
+                        {% for key, value in availability_filter_options %}
+                            <option value="{{ key }}"{% if key == filters.availability_filter %} selected="selected"{% endif %}>{{ value }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 {{ lend.triStateFilter('active_filter', 'active', _T("Active:", "objectslend"), filters.active_filter, {dc: constant('GaletteObjectsLend\\Repository\\Objects::ALL_OBJECTS'), yes: constant('GaletteObjectsLend\\Repository\\Objects::ACTIVE_OBJECTS'), no: constant('GaletteObjectsLend\\Repository\\Objects::INACTIVE_OBJECTS')}) }}
                 {{ lend.filterButtons() }}
             </div>
@@ -170,6 +207,76 @@
 {% endblock %}
 
 {% block body %}
+    {% if display == 'cards' %}
+        {{ block('cards') }}
+    {% else %}
+        {{ block('rows') }}
+    {% endif %}
+{% endblock %}
+
+{# catalogue, for members to choose what to borrow #}
+{% block cards %}
+    {% set can_borrow = lendsprefs.enable_member_rent_object or can('objectslend:lend') %}
+    {% for object in objects %}
+        {% set object_url = url_for("objectslend_object", {"id": object.getId()}) %}
+        <div class="ui fluid card">
+            <a class="image" href="{{ object_url }}" tabindex="-1" aria-hidden="true">
+                <img
+                    src="{{ url_for("objectslend_photo", {"type": "object", "mode": "photo", "id": object.getId()}) }}"
+                    alt=""
+                    loading="lazy"
+                    style="aspect-ratio: 4 / 3; object-fit: contain;"
+                />
+            </a>
+            <div class="content">
+                <a class="header" href="{{ object_url }}">{{ filters.highlight(object.getName()|e, 'name')|raw }}</a>
+                {% if object.getCategoryName() is not null %}
+                    <div class="meta">{{ object.getCategoryName() }}</div>
+                {% endif %}
+                {% if object.getRentPrice() > 0 or object.getDeposit() > 0 %}
+                    <div class="description">
+                        {% if object.getRentPrice() > 0 %}
+                            {{ object.getRentPrice()|amount }}
+                            {% if object.isPricePerDay() %}{{ _T("(per day)", "objectslend") }}{% else %}{{ _T("(at once)", "objectslend") }}{% endif %}
+                        {% endif %}
+                        {% if object.getDeposit() > 0 %}
+                            <div class="ui small text">{{ _T("Deposit: %1$s", "objectslend")|format(object.getDeposit()|amount) }}</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+            <div class="extra content">
+                {{ lend.availabilityLabel(object) }}
+                {% if object.getRentId() and object.getDateForecast() != '' %}
+                    {{ _T("Expected return: %date", "objectslend")|replace({'%date': object.getDateForecast()}) }}
+                {% endif %}
+            </div>
+            {% if object.getRentId() and (can('objectslend:lend') or login.id == object.getIdAdh()) %}
+                <a class="ui bottom attached button" href="{{ url_for("objectslend_object_take", {"action": "return", "id": object.getId()}) }}">
+                    <i class="share orange icon" aria-hidden="true"></i>
+                    {{ _T("Give back", "objectslend") }}
+                    <span class="visually-hidden">{{ object.getName() }}</span>
+                </a>
+            {% elseif can_borrow and object.isActive() %}
+                <a class="ui bottom attached button" href="{{ url_for("objectslend_object_take", {"action": "take", "id": object.getId()}) }}">
+                    {% if object.getRentId() or object.isInMaintenance() %}
+                        <i class="calendar plus icon" aria-hidden="true"></i>
+                        {{ _T("Reserve for later", "objectslend") }}
+                    {% else %}
+                        <i class="shopping basket icon" aria-hidden="true"></i>
+                        {% if can('objectslend:lend') %}{{ _T("Lend", "objectslend") }}{% else %}{{ _T("Borrow", "objectslend") }}{% endif %}
+                    {% endif %}
+                    <span class="visually-hidden">{{ object.getName() }}</span>
+                </a>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="ui message">{{ _T("No object has been found", "objectslend") }}</div>
+    {% endfor %}
+{% endblock %}
+
+{# table, for staff to manage objects #}
+{% block rows %}
     {% for object in objects %}
         <tr class="{% if loop.index is odd %}even{% else %}odd{% endif %}">
             {% if can('objectslend:edit') %}
@@ -180,51 +287,59 @@
                     </span>
                 </td>
             {% endif %}
-            {% if olendsprefs.imagesInLists() %}
+            {% if filled.picture %}
                 <td class="center collapsing" data-col-label="{{ _T("Picture") }}">
-                    {{ lend.thumbnail("object", object.getId(), object.getPicture(), olendsprefs, _T("Object photo", "objectslend")) }}
+                    {{ lend.thumbnail("object", object.getId(), object.getPicture(), _T("Object photo", "objectslend")) }}
                 </td>
             {% endif %}
             <td data-col-label="{{ _T("Name", "objectslend") }}">
-                <strong>{{ filters.highlight(object.getName()|e, 'name')|raw }}</strong>
-                {% if lendsprefs.view_description %}
+                <a href="{{ url_for("objectslend_object", {"id": object.getId()}) }}"><strong>{{ filters.highlight(object.getName()|e, 'name')|raw }}</strong></a>
+                {% if object.getDescription() != '' %}
                     <br/>{{ filters.highlight(object.getDescriptionHtml(), 'description')|raw }}
                 {% endif %}
             </td>
-            {% if lendsprefs.view_serial %}
+            {% if filled.serial %}
                 <td data-col-label="{{ _T("Serial", "objectslend") }}">
                     {{ filters.highlight(object.getSerialNumber()|e, 'serial_number')|raw }}
                 </td>
             {% endif %}
-            {% if lendsprefs.view_price %}
+            {% if filled.price and can('objectslend:edit') %}
                 <td class="right" data-col-label="{{ _T("Price", "objectslend") }}">
-                    {{ object.getPrice()|format_currency('EUR', {}, i18n.getWebID()) }}
+                    {{ object.getPrice()|amount }}
                 </td>
             {% endif %}
-            {% if lendsprefs.view_lend_price %}
+            {% if filled.rent_price %}
                 <td class="right" data-col-label="{{ _T("Borrow price", "objectslend") }}">
-                    {{ object.getRentPrice()|format_currency('EUR', {}, i18n.getWebID()) }}<br/>
-                    {% if object.isPricePerDay() %}
-                        {{ _T("(per day)", "objectslend") }}
-                    {% else %}
-                        {{ _T("(at once)", "objectslend") }}
+                    {% if object.getRentPrice() > 0 %}
+                        {{ object.getRentPrice()|amount }}<br/>
+                        {% if object.isPricePerDay() %}
+                            {{ _T("(per day)", "objectslend") }}
+                        {% else %}
+                            {{ _T("(at once)", "objectslend") }}
+                        {% endif %}
+                    {% endif %}
+                    {% if object.getDeposit() > 0 %}
+                        <div class="ui small text">{{ _T("Deposit: %1$s", "objectslend")|format(object.getDeposit()|amount) }}</div>
                     {% endif %}
                 </td>
             {% endif %}
-            {% if lendsprefs.view_dimension %}
+            {% if filled.dimension %}
                 <td data-col-label="{{ _T("Dimensions", "objectslend") }}">
                     {{ filters.highlight(object.getDimension()|e, 'dimension')|raw }}
                 </td>
             {% endif %}
-            {% if lendsprefs.view_weight %}
+            {% if filled.weight %}
                 <td data-col-label="{{ _T("Weight", "objectslend") }}">
                     {{ object.getWeight()|format_number({fraction_digit: 3}, 'decimal', 'default', i18n.getWebID()) }}
                 </td>
             {% endif %}
-            <td data-col-label="{{ _T("Status", "objectslend") }}">
-                {% if object.getStatusText() %}
-                    {{ object.getStatusText() }}{% if object.inStock() %} ({{ _T("In stock", "objectslend") }}){% endif %}
-                {% else %}-{% endif %}
+            {% if filled.location %}
+                <td data-col-label="{{ _T("Location", "objectslend") }}">
+                    {{ object.getLocationName() ?? '-' }}
+                </td>
+            {% endif %}
+            <td data-col-label="{{ _T("Availability", "objectslend") }}">
+                {{ lend.availabilityLabel(object) }}
             </td>
             <td class="center collapsing" data-col-label="{{ _T("Since", "objectslend") }}">
                 {{ object.getDateBegin() }}
@@ -234,9 +349,9 @@
                     <a href="{{ url_for("member", {"id": object.getIdAdh()}) }}">{{ memberName({'id': object.getIdAdh()}) }}</a>
                 {% else %}-{% endif %}
             </td>
-            {% if lendsprefs.view_date_forecast %}
+            {% if filled.date_forecast %}
                 <td class="center collapsing" data-col-label="{{ _T("Return", "objectslend") }}">
-                    {{ object.getDateForecast() }}
+                    {% if object.isOverdue() %}<span class="ui red text"><strong>{{ object.getDateForecast() }}</strong></span>{% else %}{{ object.getDateForecast() }}{% endif %}
                 </td>
             {% endif %}
             {% if can('objectslend:edit') %}
@@ -271,19 +386,6 @@
                         }
                     ]) %}
                 {% endif %}
-                {% if can('objectslend:lend') %}
-                    {% set actions = actions|merge([
-                        {
-                            'label': _T("Show object lends", "objectslend"),
-                            'extra_class': 'object_hist',
-                            'route': {
-                                'name': 'objectslend_show_object_lend',
-                                'args': {'id': object.getId()}
-                            },
-                            'icon': 'history grey'
-                        }
-                    ]) %}
-                {% endif %}
                 {% if can('objectslend:edit') %}
                     {% set actions = actions|merge([
                         {
@@ -310,8 +412,8 @@
                     ]) %}
                 {% endif %}
 
-                {% if not object.getRentId() or object.inStock() %}
-                    {% if lendsprefs.enable_member_rent_object or can('objectslend:lend') %}
+                {% if not object.getRentId() %}
+                    {% if not object.isInMaintenance() and (lendsprefs.enable_member_rent_object or can('objectslend:lend')) %}
                         {% set actions = [
                             {
                                 'label': _T("Take away", "objectslend"),
@@ -342,6 +444,22 @@
                     ]|merge(actions) %}
                 {% endif %}
 
+                {% if (object.getRentId() or object.isInMaintenance()) and object.isActive() and (lendsprefs.enable_member_rent_object or can('objectslend:lend')) %}
+                    {% set actions = actions|merge([
+                        {
+                            'label': _T("Reserve for later", "objectslend"),
+                            'route': {
+                                'name': 'objectslend_object_take',
+                                'args': {
+                                    'action': 'take',
+                                    'id': object.getId()
+                                }
+                            },
+                            'icon': 'calendar plus grey'
+                        }
+                    ]) %}
+                {% endif %}
+
                 {% for action in actions %}
                     {{ macros.drawListAction(action.label, action.route, action.icon, action.extra_class ?? '') }}
                 {% endfor %}
@@ -354,7 +472,7 @@
     {% endfor %}
 {% endblock %}
 
-{% if nb_objects > 0 %}
+{% if nb_objects > 0 and display == 'table' %}
     {% if can('objectslend:edit') %}
         {% set batch = {
             'route': {
@@ -371,6 +489,11 @@
                 'name': 'print_list__directdownload',
                 'label': _T("Print objects list", "objectslend"),
                 'icon': 'file pdf'
+            },
+            {
+                'name': 'csv_export__directdownload',
+                'label': _T("Export as CSV", "objectslend"),
+                'icon': 'file csv'
             }
         ] %}
         {% if can('objectslend:remove') %}
@@ -384,12 +507,3 @@
         {% endif %}
     {% endif %}
 {% endif %}
-
-{% block javascripts %}
-    {{ parent() }}
-<script nonce="{{ csp_nonce() }}" type="text/javascript">
-{% if nb_objects > 0 %}
-    {% include "@PluginGaletteObjectslend/history_modal.js.twig" %}
-{% endif %}
-</script>
-{% endblock %}

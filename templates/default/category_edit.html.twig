@@ -29,6 +29,13 @@
                 checked: category.isActive()
             } %}
 
+            {% include "components/forms/number.html.twig" with {
+                id: 'rent_days',
+                value: category.getRentDays(),
+                label: _T("Borrow days:", "objectslend"),
+                tip: _T("Default number of days objects of this category are borrowed for, used to propose a return date", "objectslend")
+            } %}
+
             <div class="inline field">
                 {% include "components/forms/max_size.html.twig" with {
                     label: _T("Picture:", "objectslend"),
@@ -36,7 +43,7 @@
                     max_size: olendsprefs.getUploadSize(),
                     input_id: "picture_file"
                 } %}
-                {{ lend.thumbnail("category", category.getId(), picture, olendsprefs, _T("Category photo", "objectslend")) }}
+                {{ lend.thumbnail("category", category.getId(), picture, _T("Category photo", "objectslend")) }}
                 <br/>
                 {% if picture.hasPicture() %}
                     {% include "components/forms/checkbox.html.twig" with {

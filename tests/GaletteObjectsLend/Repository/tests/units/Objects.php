@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace GaletteObjectsLend\Repository\tests\units;
 
 use Galette\Tests\GaletteTestCase;
+use Safe\DateTime;
 
 /**
  * Categories tests
@@ -22,15 +23,12 @@ class Objects extends GaletteTestCase
     protected int $seed = 20240526224135;
     protected bool $load_plugins = true;
 
-    protected \GaletteObjectsLend\LendPreferences $lend_prefs;
-
     /**
      * Set up tests
      */
     public function setUp(): void
     {
         parent::setUp();
-        $this->lend_prefs = new \GaletteObjectsLend\LendPreferences($this->preferences);
     }
 
     /**
@@ -38,6 +36,12 @@ class Objects extends GaletteTestCase
      */
     public function tearDown(): void
     {
+        $update = $this->zdb->update(LEND_PREFIX . \GaletteObjectsLend\Entity\LendObject::TABLE)
+            ->set([\GaletteObjectsLend\Entity\LendRent::PK => null]);
+        $this->zdb->execute($update);
+        $delete = $this->zdb->delete(LEND_PREFIX . \GaletteObjectsLend\Entity\LendRent::TABLE);
+        $this->zdb->execute($delete);
+
         $delete = $this->zdb->delete(LEND_PREFIX . \GaletteObjectsLend\Entity\LendObject::TABLE);
         $this->zdb->execute($delete);
 
@@ -55,8 +59,7 @@ class Objects extends GaletteTestCase
         $objects = new \GaletteObjectsLend\Repository\Objects(
             zdb: $this->zdb,
             preferences: $this->preferences,
-            login: $this->login,
-            lendsprefs: $this->lend_prefs
+            login: $this->login
         );
 
         $rs_list = $objects->getList();
@@ -118,7 +121,6 @@ class Objects extends GaletteTestCase
             zdb: $this->zdb,
             preferences: $this->preferences,
             login: $this->login,
-            lendsprefs: $this->lend_prefs,
             filters: $filters
         );
 
@@ -164,20 +166,6 @@ class Objects extends GaletteTestCase
         $this->assertCount(2, $objects->getObjectsList(as_objects: true));
         $this->assertSame(2, $objects->getCount());
 
-        //disable view description
-        $this->assertTrue(
-            $this->preferences->setValue(\GaletteObjectsLend\LendPreferences::VIEW_DESCRIPTION, 0, $this->login)
-        );
-
-        //only one result (first in name only)
-        $this->assertCount(1, $objects->getObjectsList(as_objects: true));
-        $this->assertSame(1, $objects->getCount());
-
-        //reset prefs
-        $this->assertTrue(
-            $this->preferences->setValue(\GaletteObjectsLend\LendPreferences::VIEW_DESCRIPTION, 1, $this->login)
-        );
-
         $filters->field_filter = \GaletteObjectsLend\Repository\Objects::FILTER_ID;
         $filters->filter_str = (string)$third_object_id;
         $this->assertCount(1, $objects->getObjectsList(as_objects: true));
@@ -215,7 +203,7 @@ class Objects extends GaletteTestCase
         $filters->orderby = \GaletteObjectsLend\Repository\Objects::ORDERBY_WEIGHT;
         $this->assertCount(4, $objects->getObjectsList(as_objects: true));
 
-        $filters->orderby = \GaletteObjectsLend\Repository\Objects::ORDERBY_STATUS;
+        $filters->orderby = \GaletteObjectsLend\Repository\Objects::ORDERBY_LOCATION;
         $this->assertCount(4, $objects->getObjectsList(as_objects: true));
 
         $filters->orderby = \GaletteObjectsLend\Repository\Objects::ORDERBY_BDATE;
@@ -263,7 +251,6 @@ class Objects extends GaletteTestCase
             zdb: $this->zdb,
             preferences: $this->preferences,
             login: $this->login,
-            lendsprefs: $this->lend_prefs,
             filters: $filters
         );
         $list = $objects->getObjectsList(as_objects: true, count: true, limit: false);
@@ -277,5 +264,123 @@ class Objects extends GaletteTestCase
             }
         }
         $this->assertSame(1, $changes, 'Categories order: ' . implode(', ', $sequence));
+    }
+
+    /**
+     * Store an object, borrowed until given day when there is one
+     *
+     * @param string  $name      Name
+     * @param ?string $forecast  Expected return day, relative to today
+     * @param bool    $in_repair In maintenance
+     */
+    private function storeObject(string $name, ?string $forecast = null, bool $in_repair = false): int
+    {
+        $object = new \GaletteObjectsLend\Entity\LendObject($this->zdb);
+        $object->setName($name);
+        $object->setActive(active: true);
+        $object->setInMaintenance($in_repair);
+        $object->store();
+
+        if ($forecast !== null) {
+            $rent = new \GaletteObjectsLend\Entity\LendRent($this->zdb);
+            $rent->setObjectId($object->getId());
+            $rent->setAdherentId($this->getMemberOne()->id);
+            $rent->setDateBegin((new DateTime('-10 days'))->format('Y-m-d H:i:s'));
+            $rent->setDateForecast((new DateTime($forecast))->format('Y-m-d'));
+            $rent->store();
+            $update = $this->zdb->update(LEND_PREFIX . \GaletteObjectsLend\Entity\LendObject::TABLE)
+                ->set([\GaletteObjectsLend\Entity\LendRent::PK => $rent->getId()])
+                ->where([\GaletteObjectsLend\Entity\LendObject::PK => $object->getId()]);
+            $this->zdb->execute($update);
+        }
+        return $object->getId();
+    }
+
+    /**
+     * Filter on availability, count overdue objects
+     */
+    public function testAvailability(): void
+    {
+        $available = $this->storeObject('Available');
+        $repair = $this->storeObject('In repair', in_repair: true);
+        $tomorrow = $this->storeObject('Back tomorrow', forecast: '+1 day');
+        $today = $this->storeObject('Back today', forecast: 'today');
+        $late = $this->storeObject('Late', forecast: '-3 days');
+
+        $filters = new \GaletteObjectsLend\Filters\ObjectsList($this->preferences);
+        $objects = new \GaletteObjectsLend\Repository\Objects(
+            zdb: $this->zdb,
+            preferences: $this->preferences,
+            login: $this->login,
+            filters: $filters
+        );
+        $ids = function () use ($objects): array {
+            $list = array_map(fn($object) => $object->getId(), $objects->getObjectsList(as_objects: true));
+            sort($list);
+            return $list;
+        };
+
+        $this->assertSame([$available, $repair, $tomorrow, $today, $late], $ids());
+        $this->assertSame(1, $objects->countOverdue());
+
+        $filters->availability_filter = \GaletteObjectsLend\Repository\Objects::AVAILABILITY_AVAILABLE;
+        $this->assertSame([$available], $ids());
+        $filters->availability_filter = \GaletteObjectsLend\Repository\Objects::AVAILABILITY_BORROWED;
+        $this->assertSame([$tomorrow, $today, $late], $ids());
+        //expected return day is still a borrow day
+        $filters->availability_filter = \GaletteObjectsLend\Repository\Objects::AVAILABILITY_OVERDUE;
+        $this->assertSame([$late], $ids());
+        $filters->availability_filter = \GaletteObjectsLend\Repository\Objects::AVAILABILITY_MAINTENANCE;
+        $this->assertSame([$repair], $ids());
+
+        //availability combines with other criteria
+        $filters->filter_str = 'Available';
+        $this->assertSame([], $ids());
+
+        $filters->reinit();
+        $this->assertNull($filters->availability_filter);
+
+        $by_id = [];
+        foreach ($objects->getObjectsList(as_objects: true) as $object) {
+            $by_id[$object->getId()] = $object->isOverdue();
+        }
+        ksort($by_id);
+        $this->assertSame(
+            [$available => false, $repair => false, $tomorrow => false, $today => false, $late => true],
+            $by_id
+        );
+    }
+
+    /**
+     * Optional fields are filled when one object at least has a value
+     */
+    public function testGetFilledFields(): void
+    {
+        $empty = [
+            'picture' => false,
+            'serial' => false,
+            'price' => false,
+            'rent_price' => false,
+            'dimension' => false,
+            'weight' => false,
+            'location' => false,
+            'date_forecast' => false,
+        ];
+        $this->assertSame($empty, \GaletteObjectsLend\Repository\Objects::getFilledFields([]));
+
+        $bare = new \GaletteObjectsLend\Entity\LendObject($this->zdb);
+        $bare->setName('Bare');
+        $this->assertSame($empty, \GaletteObjectsLend\Repository\Objects::getFilledFields([$bare]));
+
+        $filled = new \GaletteObjectsLend\Entity\LendObject($this->zdb);
+        $filled
+            ->setName('Filled')
+            ->setSerialNumber('SN-1')
+            ->setRentPrice(2.5)
+            ->setWeight(1.2);
+        $this->assertSame(
+            array_merge($empty, ['serial' => true, 'rent_price' => true, 'weight' => true]),
+            \GaletteObjectsLend\Repository\Objects::getFilledFields([$bare, $filled])
+        );
     }
 }

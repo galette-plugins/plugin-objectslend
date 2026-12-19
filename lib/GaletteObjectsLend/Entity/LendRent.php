@@ -13,6 +13,7 @@ namespace GaletteObjectsLend\Entity;
 use Analog\Analog;
 use ArrayObject;
 use Galette\Core\Db;
+use Safe\DateTimeImmutable;
 
 /**
  * Rents
@@ -25,6 +26,14 @@ class LendRent
     public const string TABLE = 'rents';
     public const string PK = 'rent_id';
 
+    //reserved ahead, then picked up; or cancelled before
+    public const int STATE_RESERVED = 1;
+    public const int STATE_ONGOING = 2;
+    public const int STATE_RETURNED = 3;
+    public const int STATE_CANCELLED = 4;
+    /** Asked by a member, waiting for staff to accept it as a reservation */
+    public const int STATE_REQUESTED = 5;
+
     /** @var array<string, string> */
     private array $fields = [
         'rent_id' => 'integer',
@@ -32,24 +41,27 @@ class LendRent
         'date_begin' => 'datetime',
         'date_forecast' => 'datetime',
         'date_end' => 'datetime',
-        'status_id' => 'integer',
         'adherent_id' => 'integer',
-        'comments' => 'varchar(200)'
+        'comments' => 'text',
+        'state' => 'integer',
+        'date_reminder' => 'date',
+        'date_overdue_notice' => 'date'
     ];
     private ?int $rent_id = null;
     private ?int $object_id = null;
     private string $date_begin;
     private ?string $date_forecast = null;
     private ?string $date_end = null;
-    private ?int $status_id = null;
     private ?int $adherent_id = null;
     private string $comments = '';
+    private int $state = self::STATE_ONGOING;
+    private ?string $date_reminder = null;
+    private ?string $date_overdue_notice = null;
 
     //from joined tables
-    private string $status_text = '';
-    private bool $in_stock = false;
     private string $nom_adh = '';
     private string $prenom_adh = '';
+    private string $object_name = '';
 
     /**
      * Default constructor
@@ -85,21 +97,20 @@ class LendRent
         $this->date_begin = (string)$r['date_begin'];
         $this->date_forecast = $r['date_forecast'] !== null ? (string)$r['date_forecast'] : null;
         $this->date_end = $r['date_end'] !== null ? (string)$r['date_end'] : null;
-        $this->status_id = $r['status_id'] !== null ? (int)$r['status_id'] : null;
         $this->adherent_id = $r['adherent_id'] !== null ? (int)$r['adherent_id'] : null;
         $this->comments = (string)$r['comments'];
+        $this->state = (int)($r['state'] ?? self::STATE_ONGOING);
+        $this->date_reminder = isset($r['date_reminder']) ? (string)$r['date_reminder'] : null;
+        $this->date_overdue_notice = isset($r['date_overdue_notice']) ? (string)$r['date_overdue_notice'] : null;
 
-        if (isset($r['status_text'])) {
-            $this->status_text = (string)$r['status_text'];
-        }
-        if (isset($r['in_stock'])) {
-            $this->in_stock = $r['in_stock'] == '1';
-        }
         if (isset($r['nom_adh'])) {
             $this->nom_adh = (string)$r['nom_adh'];
         }
         if (isset($r['prenom_adh'])) {
             $this->prenom_adh = (string)$r['prenom_adh'];
+        }
+        if (isset($r['object_name'])) {
+            $this->object_name = (string)$r['object_name'];
         }
     }
 
@@ -113,6 +124,11 @@ class LendRent
             if ($need_transaction) {
                 $this->zdb->beginTransaction();
             }
+            //an ongoing borrowing has no end yet: once it has one, the object came back
+            if ($this->state === self::STATE_ONGOING && $this->date_end !== null) {
+                $this->state = self::STATE_RETURNED;
+            }
+
             $values = [];
 
             foreach (array_keys($this->fields) as $k) {
@@ -158,6 +174,48 @@ class LendRent
     }
 
     /**
+     * Get day the borrower was reminded of the expected return
+     *
+     * @return ?string Raw date
+     */
+    public function getDateReminder(): ?string
+    {
+        return $this->date_reminder;
+    }
+
+    /**
+     * Set day the borrower was reminded of the expected return
+     *
+     * @param ?string $date Raw date
+     */
+    public function setDateReminder(?string $date): self
+    {
+        $this->date_reminder = $date;
+        return $this;
+    }
+
+    /**
+     * Get day the borrower was last told the object is late
+     *
+     * @return ?string Raw date
+     */
+    public function getDateOverdueNotice(): ?string
+    {
+        return $this->date_overdue_notice;
+    }
+
+    /**
+     * Set day the borrower was last told the object is late
+     *
+     * @param ?string $date Raw date
+     */
+    public function setDateOverdueNotice(?string $date): self
+    {
+        $this->date_overdue_notice = $date;
+        return $this;
+    }
+
+    /**
      * Get ID
      */
     public function getId(): ?int
@@ -181,25 +239,6 @@ class LendRent
     public function setObjectId(int $object_id): self
     {
         $this->object_id = $object_id;
-        return $this;
-    }
-
-    /**
-     * Get status ID
-     */
-    public function getStatusId(): ?int
-    {
-        return $this->status_id;
-    }
-
-    /**
-     * Set status ID
-     *
-     * @param int $status_id Status ID
-     */
-    public function setStatusId(int $status_id): self
-    {
-        $this->status_id = $status_id;
         return $this;
     }
 
@@ -231,13 +270,13 @@ class LendRent
     }
 
     /**
-     * Set comments, cut to the column size
+     * Set comments
      *
      * @param string $comments Comments
      */
     public function setComments(string $comments): self
     {
-        $this->comments = mb_substr($comments, 0, 200);
+        $this->comments = $comments;
         return $this;
     }
 
@@ -280,6 +319,21 @@ class LendRent
     }
 
     /**
+     * Get number of rent days, from begin to expected return, both included
+     *
+     * One when there is no expected return date.
+     */
+    public function getDays(): int
+    {
+        if ($this->date_forecast === null) {
+            return 1;
+        }
+        $begin = new DateTimeImmutable(substr($this->date_begin, 0, 10));
+        $end = new DateTimeImmutable(substr($this->date_forecast, 0, 10));
+        return max(1, (int)$begin->diff($end)->format('%r%a') + 1);
+    }
+
+    /**
      * Get localized end date and time
      */
     public function getDateEnd(): string
@@ -299,19 +353,83 @@ class LendRent
     }
 
     /**
-     * Get status text, when loaded from a repository
+     * Get state, one of the STATE_* constants
      */
-    public function getStatusText(): string
+    public function getState(): int
     {
-        return $this->status_text;
+        return $this->state;
     }
 
     /**
-     * Is object in stock with this rent status, when loaded from a repository
+     * Set state
+     *
+     * @param int $state One of the STATE_* constants
      */
-    public function isInStock(): bool
+    public function setState(int $state): self
     {
-        return $this->in_stock;
+        $this->state = $state;
+        return $this;
+    }
+
+    /**
+     * Is it a reservation, not picked up yet?
+     */
+    public function isReserved(): bool
+    {
+        return $this->state === self::STATE_RESERVED;
+    }
+
+    /**
+     * Is it a request, waiting for staff to accept it?
+     */
+    public function isRequested(): bool
+    {
+        return $this->state === self::STATE_REQUESTED;
+    }
+
+    /**
+     * Was it cancelled before being picked up?
+     */
+    public function isCancelled(): bool
+    {
+        return $this->state === self::STATE_CANCELLED;
+    }
+
+    /**
+     * Can a reservation be picked up today?
+     *
+     * Its first day has come, and its last one has not passed.
+     */
+    public function isPickupDay(): bool
+    {
+        $today = date('Y-m-d');
+        return $this->isReserved()
+            && substr($this->date_begin, 0, 10) <= $today
+            && ($this->date_forecast === null || substr($this->date_forecast, 0, 10) >= $today);
+    }
+
+    /**
+     * Get raw begin date, without time
+     */
+    public function getRawDateBegin(): string
+    {
+        return substr($this->date_begin, 0, 10);
+    }
+
+    /**
+     * Get raw expected return date, without time
+     */
+    public function getRawDateForecast(): ?string
+    {
+        return $this->date_forecast !== null ? substr($this->date_forecast, 0, 10) : null;
+    }
+
+    /**
+     * Get localized begin date, without time
+     */
+    public function getDayBegin(): string
+    {
+        return $this->formatDate($this->date_begin, _T('Y-m-d'));
     }
 
     /**
@@ -320,6 +438,14 @@ class LendRent
     public function getMemberName(): string
     {
         return trim($this->nom_adh . ' ' . $this->prenom_adh);
+    }
+
+    /**
+     * Get borrowed object name, when loaded from a repository
+     */
+    public function getObjectName(): string
+    {
+        return $this->object_name;
     }
 
     /**

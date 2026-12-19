@@ -44,35 +44,183 @@
     </div>
 {% endmacro %}
 
-{# Status menu; detail adds the rent days ("days") or the stock state ("stock") to each status #}
-{% macro statusSelect(id, label, statuses, empty_value, detail) %}
-    {% set values = {(empty_value): _T("--- Select a status ---", "objectslend")} %}
-    {% for sta in statuses %}
-        {% set text = sta.getText() %}
-        {% if detail == 'days' and sta.getRentDayNumber() %}
-            {% set text = text ~ ' (' ~ _T("%days days", "objectslend")|replace({'%days': sta.getRentDayNumber()}) ~ ')' %}
-        {% elseif detail == 'stock' and sta.isInStock() %}
-            {% set text = text ~ ' (' ~ _T("In stock", "objectslend") ~ ')' %}
-        {% endif %}
-        {% set values = values + {(sta.getId()): text} %}
+{# Storage locations menu; with empty, objects may be stored nowhere #}
+{% macro locationSelect(id, label, locations, current, empty) %}
+    {% set values = empty ? {'': _T("--- None ---", "objectslend")} : {} %}
+    {% for location in locations %}
+        {% set values = values + {(location.getId()): location.getName()} %}
     {% endfor %}
 
     {% include "components/forms/select.html.twig" with {
         id: id,
-        value: '',
+        value: current ?? '',
         values: values,
         label: label
     } %}
 {% endmacro %}
 
 {# Thumbnail, linked to the full size picture; no id for the default picture #}
-{% macro thumbnail(type, id, picture, prefs, alt, extra_class) %}
+{% macro thumbnail(type, id, picture, alt, extra_class, position, size) %}
     {% set args = id ? {"type": type, "id": id} : {"type": type} %}
+    {% if id and position %}
+        {% set args = args|merge({"position": position}) %}
+    {% endif %}
+    {% set width = picture.getOptimalThumbWidth() %}
+    {% set height = picture.getOptimalThumbHeight() %}
+    {% if size %}
+        {# largest side brought to size #}
+        {% set ratio = size / max(width, height) %}
+        {% set width = (width * ratio)|round %}
+        {% set height = (height * ratio)|round %}
+    {% endif %}
     <a href="{{ url_for("objectslend_photo", args|merge({"mode": "photo"})) }}" class="fullimage{% if extra_class %} {{ extra_class }}{% endif %}" title="{{ _T("Click to view fullsize image", "objectslend") }}">
         <img src="{{ url_for("objectslend_photo", args|merge({"mode": "thumbnail"})) }}"
             class="picture"
-            width="{{ picture.getOptimalThumbWidth(prefs) }}"
-            height="{{ picture.getOptimalThumbHeight(prefs) }}"
+            width="{{ width }}"
+            height="{{ height }}"
             alt="{{ alt }}"/>
     </a>
+{% endmacro %}
+
+{# Other photos of an object, as small thumbnails #}
+{% macro gallery(object) %}
+    {% set gallery = object.getGallery() %}
+    {% if gallery and gallery.count() > 0 %}
+        <div class="lend-gallery" style="display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0;">
+        {% for position, picture in gallery.getPictures() %}
+            {{ _self.thumbnail("object", object.getId(), picture, _T("Photo %number of %object", "objectslend")|replace({'%number': loop.index + 1, '%object': object.getName()}), null, position, 96) }}
+        {% endfor %}
+        </div>
+    {% endif %}
+{% endmacro %}
+
+{# Description and characteristics of an object; purchase price for staff only #}
+{% macro objectDetails(object, table_class) %}
+    {% if object.getDescription() != '' %}
+        <div>{{ object.getDescriptionHtml()|raw }}</div>
+    {% endif %}
+
+    <table class="{{ table_class ?: 'ui very basic compact unstackable table' }}">
+        <tbody>
+        {% if object.getDimension() != '' %}
+            <tr>
+                <th scope="row">{{ _T("Dimensions:", "objectslend") }}</th>
+                <td>{{ object.getDimension() }}</td>
+            </tr>
+        {% endif %}
+        {% if object.getWeight() > 0 %}
+            <tr>
+                <th scope="row">{{ _T("Weight:", "objectslend") }}</th>
+                <td>{{ object.getWeight()|format_number({fraction_digit: 3}, 'decimal', 'default', i18n.getWebID()) }} {{ _T("Kg", "objectslend") }}</td>
+            </tr>
+        {% endif %}
+        {% if object.getSerialNumber() != '' %}
+            <tr>
+                <th scope="row">{{ _T("Serial number:", "objectslend") }}</th>
+                <td>{{ object.getSerialNumber() }}</td>
+            </tr>
+        {% endif %}
+        {% if object.getPrice() > 0 and can('objectslend:edit') %}
+            <tr>
+                <th scope="row">{{ _T("Price:", "objectslend") }}</th>
+                <td>{{ object.getPrice()|amount }}</td>
+            </tr>
+        {% endif %}
+        {% if object.getRentPrice() > 0 %}
+            <tr>
+                <th scope="row">{{ _T("Borrow price:", "objectslend") }}</th>
+                <td>
+                    {{ object.getRentPrice()|amount }}
+                    {% if object.isPricePerDay() %}{{ _T("(per day)", "objectslend") }}{% else %}{{ _T("(at once)", "objectslend") }}{% endif %}
+                </td>
+            </tr>
+        {% endif %}
+        {% if object.getDeposit() > 0 %}
+            <tr>
+                <th scope="row">{{ _T("Deposit:", "objectslend") }}</th>
+                <td>{{ object.getDeposit()|amount }}</td>
+            </tr>
+        {% endif %}
+        </tbody>
+    </table>
+{% endmacro %}
+
+{# Availability of an object #}
+{% macro availabilityLabel(object) %}
+    {% if object.isOverdue() %}
+        <span class="ui red label">{{ _T("Overdue", "objectslend") }}</span>
+    {% elseif object.getRentId() %}
+        <span class="ui orange label">{{ _T("Borrowed", "objectslend") }}</span>
+    {% elseif object.isInMaintenance() %}
+        <span class="ui grey label">{{ _T("In maintenance", "objectslend") }}</span>
+    {% else %}
+        <span class="ui green label">{{ _T("Available", "objectslend") }}</span>
+    {% endif %}
+{% endmacro %}
+
+{# Availability calendar of an object, month by month #}
+{% macro calendar(calendar, object_id=null, columns='two') %}
+    {% set states = {
+        'borrowed': {'color': 'orange', 'text': _T("Borrowed", "objectslend")},
+        'reserved': {'color': 'blue', 'text': _T("Reserved", "objectslend")},
+        'requested': {'color': 'yellow', 'text': _T("Awaiting acceptance", "objectslend")}
+    } %}
+    <div class="lend-calendar" id="calendar">
+        {% if object_id is not null %}
+            <div class="ui two column grid">
+                <div class="column">
+                    {% if calendar.previous %}
+                        <a href="{{ url_for("objectslend_object", {"id": object_id}) }}?month={{ calendar.previous }}#calendar" class="ui small basic labeled icon button" id="calendar_previous">
+                            <i class="angle left icon" aria-hidden="true"></i>
+                            {{ _T("Previous months", "objectslend") }}
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="right aligned column">
+                    <a href="{{ url_for("objectslend_object", {"id": object_id}) }}?month={{ calendar.next }}#calendar" class="ui small basic right labeled icon button" id="calendar_next">
+                        {{ _T("Next months", "objectslend") }}
+                        <i class="angle right icon" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+        <div class="ui stackable {{ columns }} column grid">
+        {% for month in calendar.months %}
+            <div class="column">
+                <table class="ui celled unstackable very compact small center aligned table" id="calendar_{{ month.id }}">
+                    <caption class="ui small header">{{ month.label|capitalize }}</caption>
+                    <thead>
+                        <tr>
+                        {% for weekday in calendar.weekdays %}
+                            <th scope="col"><abbr title="{{ weekday.long }}">{{ weekday.short }}</abbr></th>
+                        {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for week in month.weeks %}
+                        <tr>
+                        {% for day in week %}
+                            {% if day is null %}
+                                <td></td>
+                            {% else %}
+                                {% set state = states[day.state] ?? null %}
+                                <td class="{{ state ? state.color : '' }}{{ day.past ? ' disabled' : '' }}" data-date="{{ day.date }}" data-state="{{ day.state }}"{% if state %} title="{{ state.text }}"{% endif %}{% if day.today %} aria-current="date"{% endif %}>
+                                    {% if day.today %}<strong>{{ day.day }}</strong>{% else %}{{ day.day }}{% endif %}
+                                    <span class="visually-hidden">{{ day.label }}{% if state %}: {{ state.text }}{% endif %}</span>
+                                </td>
+                            {% endif %}
+                        {% endfor %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endfor %}
+        </div>
+        <div class="ui horizontal list">
+            {% for state in states %}
+                <div class="item"><span class="ui {{ state.color }} empty circular label"></span> {{ state.text }}</div>
+            {% endfor %}
+        </div>
+    </div>
 {% endmacro %}

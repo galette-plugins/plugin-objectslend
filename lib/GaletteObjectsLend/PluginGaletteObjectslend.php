@@ -16,15 +16,22 @@ use Galette\Access\Permission;
 use Galette\Core\Authentication;
 use Galette\Core\Db;
 use Galette\Core\Login;
+use Galette\Core\Preferences;
+use Galette\Core\Plugins\ConsoleCommandsProviderInterface;
+use Galette\Core\Plugins\DashboardProviderInterface;
 use Galette\Core\Plugins\InstallableInterface;
+use Galette\Core\Plugins\MemberActionProviderInterface;
 use Galette\Core\Plugins\MenuProviderInterface;
 use Galette\Core\Plugins\PermissionsProviderInterface;
 use Galette\Core\Plugins\PreferencesProviderInterface;
+use Galette\Core\Plugins\TextsProviderInterface;
 use Galette\Core\GalettePlugin;
+use Galette\Entity\Adherent;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Entity\LendCategory;
 use GaletteObjectsLend\Entity\LendRent;
-use GaletteObjectsLend\Entity\LendStatus;
+use GaletteObjectsLend\Repository\Objects;
+use GaletteObjectsLend\Repository\Rents;
 
 /**
  * Plugin Galette Objects Lend
@@ -32,12 +39,14 @@ use GaletteObjectsLend\Entity\LendStatus;
  * @author Johan Cwiklinski <johan@x-tnd.be>
  */
 
-class PluginGaletteObjectslend extends GalettePlugin implements InstallableInterface, MenuProviderInterface, PreferencesProviderInterface, PermissionsProviderInterface
+class PluginGaletteObjectslend extends GalettePlugin implements InstallableInterface, MenuProviderInterface, DashboardProviderInterface, MemberActionProviderInterface, PreferencesProviderInterface, PermissionsProviderInterface, TextsProviderInterface, ConsoleCommandsProviderInterface
 {
     #[Inject]
     private readonly Db $zdb; //@phpstan-ignore property.uninitializedReadonly, property.onlyRead (injected from DI)
     #[Inject]
     private readonly Login $login; //@phpstan-ignore property.uninitializedReadonly, property.onlyRead (injected from DI)
+    #[Inject]
+    private readonly Preferences $preferences; //@phpstan-ignore property.uninitializedReadonly, property.onlyRead (injected from DI)
     #[Inject]
     private readonly AccessControl $accessControl; //@phpstan-ignore property.uninitializedReadonly, property.onlyRead (injected from DI)
 
@@ -66,13 +75,13 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
             ),
             new Permission(
                 name: 'objectslend:configure',
-                label: _T('Manage objects categories and borrow statuses', 'objectslend'),
+                label: _T('Manage objects categories and storage locations', 'objectslend'),
                 level: Authentication::ACCESS_STAFF,
                 group: false
             ),
             new Permission(
                 name: 'objectslend:remove',
-                label: _T('Remove objects, categories and borrow statuses', 'objectslend'),
+                label: _T('Remove objects, categories and storage locations', 'objectslend'),
                 level: Authentication::ACCESS_ADMIN,
                 group: false
             )
@@ -99,7 +108,7 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
                         'aliases' => [
                             'objectslend_object_add',
                             'objectslend_object_edit',
-                            'objectslend_show_object_lend',
+                            'objectslend_object',
                             'objectslend_object_take'
                         ]
                     ]
@@ -107,12 +116,52 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
             ]
         ];
 
+        if ($this->hasOwnBorrowings()) {
+            $menus['galetteplugin_objectslends']['items'][] = [
+                'label' => _T("My borrowings", "objectslend"),
+                'route' => $this->borrowingsRoute((int)$this->login->id)
+            ];
+        }
+
+        if ($this->accessControl->can('objectslend:lend')) {
+            $objects = new Objects(zdb: $this->zdb, preferences: $this->preferences, login: $this->login);
+            $nb_overdue = $objects->countOverdue();
+            $menus['galetteplugin_objectslends']['items'][] = [
+                'label' => $nb_overdue > 0
+                    ? sprintf(_T("Overdue borrowings (%1\$d)", "objectslend"), $nb_overdue)
+                    : _T("Overdue borrowings", "objectslend"),
+                'route' => [
+                    'name' => 'objectslend_objects_overdue'
+                ]
+            ];
+
+            //requests left once staff stopped accepting them still have to be answered
+            $nb_requests = (new Rents($this->zdb))->countRequests();
+            if ($nb_requests > 0 || (new LendPreferences($this->preferences))->isEnabled(LendPreferences::VALIDATE_REQUESTS)) {
+                $menus['galetteplugin_objectslends']['items'][] = [
+                    'label' => $nb_requests > 0
+                        ? sprintf(_T("Requests to accept (%1\$d)", "objectslend"), $nb_requests)
+                        : _T("Requests to accept", "objectslend"),
+                    'route' => [
+                        'name' => 'objectslend_requests'
+                    ]
+                ];
+            }
+
+            $menus['galetteplugin_objectslends']['items'][] = [
+                'label' => _T("Lend statistics", "objectslend"),
+                'route' => [
+                    'name' => 'objectslend_statistics'
+                ]
+            ];
+        }
+
         if ($this->accessControl->can('objectslend:configure')) {
             $menus['galetteplugin_objectslends']['items'][] = [
-                'label' => _T("Borrow status", "objectslend"),
+                'label' => _T("Storage locations", "objectslend"),
                 'route' => [
-                    'name' => 'objectslend_statuses',
-                    'aliases' => ['objectslend_status_add', 'objectslend_status_edit']
+                    'name' => 'objectslend_locations',
+                    'aliases' => ['objectslend_location_add', 'objectslend_location_edit']
                 ]
             ];
         }
@@ -150,6 +199,103 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
     }
 
     /**
+     * Can logged-in user borrow objects themselves? Superadmin is no member
+     */
+    private function hasOwnBorrowings(): bool
+    {
+        return $this->login->isLogged() && !$this->login->isSuperAdmin() && $this->login->id !== null;
+    }
+
+    /**
+     * Route to the borrowings page of a member
+     *
+     * @param int $member_id Member ID
+     *
+     * @return array<string, mixed>
+     */
+    private function borrowingsRoute(int $member_id): array
+    {
+        return [
+            'name' => 'objectslend_member_borrowings',
+            'args' => ['id' => $member_id]
+        ];
+    }
+
+    /**
+     * Get current logged-in user dashboards
+     *
+     * @return array<int, string|array<string,mixed>>
+     */
+    public function getMyDashboards(): array
+    {
+        if (!$this->hasOwnBorrowings()) {
+            return [];
+        }
+        return [
+            [
+                'label' => _T("My borrowings", "objectslend"),
+                'route' => $this->borrowingsRoute((int)$this->login->id),
+                'icon' => 'package'
+            ]
+        ];
+    }
+
+    /**
+     * Get dashboards
+     *
+     * @return array<int, string|array<string,mixed>>
+     */
+    public function getDashboards(): array
+    {
+        return [];
+    }
+
+    /**
+     * Get member actions in members list
+     *
+     * @param Adherent $member Member
+     *
+     * @return array<int, string|array<string,mixed>>
+     */
+    public function getListActions(Adherent $member): array
+    {
+        return [];
+    }
+
+    /**
+     * Get member actions on member card, shown to staff only: borrowings, for staff lending objects
+     *
+     * Members reach their own from the dashboard and the menu.
+     *
+     * @param Adherent $member Member
+     *
+     * @return array<int, string|array<string,mixed>>
+     */
+    public function getDetailedActions(Adherent $member): array
+    {
+        if ($member->id === null || !$this->accessControl->can('objectslend:lend')) {
+            return [];
+        }
+        return [
+            [
+                'label' => _T("Borrowed objects", "objectslend"),
+                'route' => $this->borrowingsRoute((int)$member->id),
+                'icon' => 'briefcase grey'
+            ]
+        ];
+    }
+
+    /**
+     * Get member batch actions
+     *
+     * @return array<int, string|array<string,mixed>>
+     */
+    public function getBatchActions(): array
+    {
+        return [];
+    }
+
+    /**
      * Get the preferences the plugin declares
      *
      * @return array<string, array<string, mixed>>
@@ -178,7 +324,6 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
             $this->zdb->tableExists(LEND_PREFIX . LendCategory::TABLE)
                 && $this->zdb->tableExists(LEND_PREFIX . LendObject::TABLE)
                 && $this->zdb->tableExists(LEND_PREFIX . LendRent::TABLE)
-                && $this->zdb->tableExists(LEND_PREFIX . LendStatus::TABLE)
         ;
     }
 
@@ -186,13 +331,59 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
      * Database version of tables installed before versions tracking
      *
      * Parameters table has been dropped in 1.1, when preferences moved to core;
-     * pictures tables in 1.2, when pictures were stored on disk only.
+     * pictures tables in 1.2, when pictures were stored on disk only; objects
+     * available count in 1.3; statuses in 1.4, when they were split into
+     * locations, maintenance and borrow durations.
      */
     public function getLegacyDbVersion(): ?float
     {
         if ($this->zdb->tableExists(LEND_PREFIX . 'parameters')) {
             return 1.0;
         }
-        return $this->zdb->tableExists(LEND_PREFIX . 'pictures') ? 1.1 : null;
+        if ($this->zdb->tableExists(LEND_PREFIX . 'pictures')) {
+            return 1.1;
+        }
+        if (!$this->zdb->tableExists(LEND_PREFIX . LendObject::TABLE)) {
+            return null;
+        }
+        foreach ($this->zdb->getColumns(LEND_PREFIX . LendObject::TABLE) as $column) {
+            if ($column->getName() === 'nb_available') {
+                return 1.2;
+            }
+        }
+        if ($this->zdb->tableExists(LEND_PREFIX . 'status')) {
+            return 1.3;
+        }
+        return null;
+    }
+
+    /**
+     * Get default emails texts
+     *
+     * @return list<array{tref: string, tsubject: string, tbody: string, tcomment: string}>
+     */
+    public function getTexts(): array
+    {
+        return Notifier::getTexts();
+    }
+
+    /**
+     * Get patterns emails texts may use
+     *
+     * @return array<string, array{title: string, pattern: string}>
+     */
+    public function getTextsPatterns(): array
+    {
+        return Notifier::getPatterns();
+    }
+
+    /**
+     * Get console commands
+     *
+     * @return list<class-string<\Galette\Console\Command\AbstractCommand>>
+     */
+    public function getConsoleCommands(): array
+    {
+        return [Console\Reminders::class];
     }
 }

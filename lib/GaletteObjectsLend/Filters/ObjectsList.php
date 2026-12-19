@@ -12,7 +12,6 @@ namespace GaletteObjectsLend\Filters;
 
 use Analog\Analog;
 use Galette\Core\Pagination;
-use GaletteObjectsLend\LendPreferences;
 use GaletteObjectsLend\Repository\Objects;
 use Slim\Views\Twig;
 
@@ -25,6 +24,7 @@ use Slim\Views\Twig;
  * @property ?int       $category_filter
  * @property ?int       $active_filter
  * @property ?int       $field_filter
+ * @property ?int       $availability_filter
  * @property array<int> $selected
  */
 class ObjectsList extends Pagination
@@ -33,6 +33,7 @@ class ObjectsList extends Pagination
 
     private ?int $category_filter = null;
     private ?int $field_filter = null;
+    private ?int $availability_filter = null;
     /** @var array<int> */
     private array $selected = [];
 
@@ -53,6 +54,7 @@ class ObjectsList extends Pagination
         $this->reinitListFilters();
         $this->category_filter = null;
         $this->field_filter = null;
+        $this->availability_filter = null;
         $this->selected = [];
     }
 
@@ -98,7 +100,7 @@ class ObjectsList extends Pagination
      */
     protected function getOwnFilters(): array
     {
-        return ['category_filter', 'field_filter', 'selected'];
+        return ['category_filter', 'field_filter', 'availability_filter', 'selected'];
     }
 
     /**
@@ -119,6 +121,7 @@ class ObjectsList extends Pagination
                 return true;
             case 'category_filter':
             case 'field_filter':
+            case 'availability_filter':
                 if (is_numeric($value)) {
                     $this->$name = (int)$value;
                 } elseif ($value === null) {
@@ -155,22 +158,26 @@ class ObjectsList extends Pagination
     /**
      * Set commons filters for templates
      *
-     * @param LendPreferences $prefs Plugin preferences
-     * @param Twig            $view  Template reference
+     * @param Twig $view Template reference
      */
-    public function setViewCommonsFilters(LendPreferences $prefs, Twig $view): void
+    public function setViewCommonsFilters(Twig $view): void
     {
         $options = [
-            Objects::FILTER_NAME    => ($prefs->isEnabled(LendPreferences::VIEW_DESCRIPTION)
-                ? _T("Name/description", "objectslend") : _T("Name", "objectslend")),
+            Objects::FILTER_NAME    => _T("Name/description", "objectslend"),
             Objects::FILTER_SERIAL  => _T("Serial number", "objectslend"),
+            Objects::FILTER_DIM     => _T("Dimensions", "objectslend"),
             Objects::FILTER_ID      => _T("Id", "objectslend")
         ];
 
-        if ($prefs->isEnabled(LendPreferences::VIEW_DIMENSION)) {
-            $options[Objects::FILTER_DIM] = _T("Dimensions", "objectslend");
-        }
-
         $view->getEnvironment()->addGlobal('field_filter_options', $options);
+        $view->getEnvironment()->addGlobal(
+            'availability_filter_options',
+            [
+                Objects::AVAILABILITY_AVAILABLE => _T("Available", "objectslend"),
+                Objects::AVAILABILITY_BORROWED => _T("Borrowed", "objectslend"),
+                Objects::AVAILABILITY_OVERDUE => _T("Overdue", "objectslend"),
+                Objects::AVAILABILITY_MAINTENANCE => _T("In maintenance", "objectslend")
+            ]
+        );
     }
 }

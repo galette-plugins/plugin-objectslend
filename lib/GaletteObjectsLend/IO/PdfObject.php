@@ -15,9 +15,10 @@ use Galette\Core\Db;
 use Galette\Core\I18n;
 use Galette\Core\Logo;
 use Galette\Core\Preferences;
-use GaletteObjectsLend\LendPreferences;
+use Galette\Util\Currency;
 use GaletteObjectsLend\Entity\LendObject;
 use GaletteObjectsLend\Repository\Rents;
+use Slim\Routing\RouteParser;
 
 /**
  * Object card PDF
@@ -31,26 +32,31 @@ class PdfObject extends Pdf
         'a', 'b', 'blockquote', 'br', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'i',
         'li', 'ol', 'p', 's', 'span', 'strong', 'sub', 'sup', 'u', 'ul'
     ];
-    private readonly LendPreferences $lprefs;
+
+    /** QR code size, in mm */
+    private const int QRCODE_SIZE = 30;
+    /** Width kept free on the right of the details for the QR code, in mm */
+    private const int QRCODE_SPACE = self::QRCODE_SIZE + 5;
 
     /**
      * Main constructor
      *
-     * @param Db              $zdb    Database instance
-     * @param Preferences     $prefs  Preferences instance
-     * @param I18n            $i18n   I18n instance
-     * @param Logo            $logo   Logo instance
-     * @param LendPreferences $lprefs Plugin Preferences instance
+     * @param Db          $zdb         Database instance
+     * @param Preferences $prefs       Preferences instance
+     * @param I18n        $i18n        I18n instance
+     * @param Logo        $logo        Logo instance
+     * @param RouteParser $routeparser Route parser, for the object page URL
+     * @param Currency    $currency    Currency of the instance
      */
     public function __construct(
         private readonly Db $zdb,
         Preferences $prefs,
         I18n $i18n,
         Logo $logo,
-        LendPreferences $lprefs
+        private readonly RouteParser $routeparser,
+        private readonly Currency $currency
     ) {
         parent::__construct($prefs, $i18n, $logo);
-        $this->lprefs = $lprefs;
         //TRANS: this is a filename
         $this->filename = _T('object_card', 'objectslend') . '.pdf';
     }
@@ -106,8 +112,8 @@ class PdfObject extends Pdf
         $pic = $object->getPicture();
         if ($pic->hasPicture()) {
             // Set picture size to max width 30 mm or max height 30 mm
-            $tw = $pic->getOptimalThumbWidth($this->lprefs);
-            $th = $pic->getOptimalThumbHeight($this->lprefs);
+            $tw = $pic->getOptimalThumbWidth();
+            $th = $pic->getOptimalThumbHeight();
             $ratio = $tw / $th;
             if ($ratio < 1) {
                 if ($tw > 16) {
@@ -125,61 +131,62 @@ class PdfObject extends Pdf
                 $hpic = (int)round($wpic / $ratio);
             }
 
-            $this->image(file: $pic->getThumb($this->lprefs), x: 10, y: 10, w: $wpic, h: $hpic);
+            $this->image(file: $pic->getThumb(), x: 10, y: 10, w: $wpic, h: $hpic);
         }
+        $hqr = $this->drawQrCode($object);
 
         $this->addLine(_T("Name", "objectslend"), $object->getName(), $wpic);
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_DESCRIPTION)) {
+        //a field is printed only when it is filled
+        if ($object->getDescription() !== '') {
             $this->addHtmlLine(_T("Description", "objectslend"), $object->getDescriptionHtml(), $wpic);
         }
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_CATEGORY)) {
-            $this->addLine(_T("Category", "objectslend"), $object->getCategoryName() ?? '', $wpic);
+        if ($object->getCategoryName() !== null) {
+            $this->addLine(_T("Category", "objectslend"), $object->getCategoryName(), $wpic);
         }
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_SERIAL)) {
+        if ($object->getSerialNumber() !== '') {
             $this->addLine(_T("Serial number", "objectslend"), $object->getSerialNumber(), $wpic);
         }
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_PRICE)) {
-            $this->addLine(_T("Price", "objectslend"), number_format(
-                num: $object->getPrice(),
-                decimals: 2,
-                decimal_separator: ',',
-                thousands_separator: ' '
-            ), $wpic);
+        if ($object->getPrice() > 0) {
+            $this->addLine(_T("Price", "objectslend"), $this->currency->format($object->getPrice()), $wpic);
         }
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_LEND_PRICE)) {
+        if ($object->getRentPrice() > 0) {
             $this->addLine(
                 _T("Borrow price", "objectslend"),
-                number_format(
-                    num: $object->getRentPrice(),
-                    decimals: 2,
-                    decimal_separator: ',',
-                    thousands_separator: ' '
-                ) . ' €'
+                $this->currency->format($object->getRentPrice())
                     . ($object->isPricePerDay() ? ' ' . _T("(per day)", "objectslend") : ''),
                 $wpic
             );
         }
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_DIMENSION)) {
-            $this->addLine(_T("Dimensions", "objectslend"), $object->getDimension() . ' ' . _T('Cm', 'objectslend'), $wpic);
+        if ($object->getDeposit() > 0) {
+            $this->addLine(_T("Deposit", "objectslend"), $this->currency->format($object->getDeposit()), $wpic);
         }
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_WEIGHT)) {
-            $this->addLine(_T("Weight", "objectslend"), number_format(
-                num: $object->getWeight(),
-                decimals: 3,
-                decimal_separator: ',',
-                thousands_separator: ' '
-            ) . ' ' . _T('Kg', 'objectslend'), $wpic);
+        if ($object->getDimension() !== '') {
+            $this->addLine(_T("Dimensions", "objectslend"), $object->getDimension(), $wpic);
+        }
+        if ($object->getWeight() > 0) {
+            $this->addLine(
+                _T("Weight", "objectslend"),
+                $this->formatNumber($object->getWeight(), 3) . ' ' . _T('Kg', 'objectslend'),
+                $wpic
+            );
         }
         $this->addLine(_T("Active", "objectslend"), $object->isObjectActive() ? 'X' : '', $wpic);
-        $this->addLine(_T("Location", "objectslend"), $object->getStatusText(), $wpic);
-        $this->addLine(_T("Since", "objectslend"), $object->getDateBegin(), $wpic);
-        $this->addLine(_T("Member", "objectslend"), $object->getMemberName(), $wpic);
-        if ($this->lprefs->isEnabled(LendPreferences::VIEW_DATE_FORECAST)) {
-            $this->addLine(_T("Return", "objectslend"), $object->getDateForecast(), $wpic);
+        if ($object->getLocationName() !== null) {
+            $this->addLine(_T("Location", "objectslend"), $object->getLocationName(), $wpic);
+        }
+        if ($object->isInMaintenance()) {
+            $this->addLine(_T("In maintenance", "objectslend"), 'X', $wpic);
+        }
+        if ($object->getRentId() !== null) {
+            $this->addLine(_T("Borrowed since", "objectslend"), $object->getDateBegin(), $wpic);
+            $this->addLine(_T("Member", "objectslend"), $object->getMemberName(), $wpic);
+            if ($object->getDateForecast() !== '') {
+                $this->addLine(_T("Return", "objectslend"), $object->getDateForecast(), $wpic);
+            }
         }
 
-        if ($this->getY() < 10 + $hpic) {
-            $this->setXY(y: 10 + $hpic);
+        if ($this->getY() < 10 + max($hpic, $hqr)) {
+            $this->setXY(y: 10 + max($hpic, $hqr));
         }
         $this->ln();
 
@@ -187,10 +194,8 @@ class PdfObject extends Pdf
 
         $col_begin = 33;
         $col_end = 33;
-        $col_status = 30;
-        $col_stock = 25;
-        $col_adh = 30;
-        $col_comments = 40;
+        $col_adh = 50;
+        $col_comments = 75;
 
         $this->setFont('B', 10);
         $this->text(text: _T("History of object loans", "objectslend"), align: 'C');
@@ -199,8 +204,6 @@ class PdfObject extends Pdf
         $columns = [
             [_T("Begin", "objectslend"), $col_begin],
             [_T("End", "objectslend"), $col_end],
-            [_T("Status", "objectslend"), $col_status],
-            [_T("In stock", "objectslend"), $col_stock],
             [_T("Member", "objectslend"), $col_adh],
             [_T("Comments", "objectslend"), $col_comments]
         ];
@@ -214,13 +217,85 @@ class PdfObject extends Pdf
             $this->checkPageBreak();
             $this->text(text: $this->cut($rt->getDateBegin(), $col_begin), w: $col_begin, ln: false, border: 'B', wrap: false);
             $this->text(text: $this->cut($rt->getDateEnd(), $col_end), w: $col_end, ln: false, border: 'B', wrap: false);
-            $this->text(text: $this->cut($rt->getStatusText(), $col_status), w: $col_status, ln: false, border: 'B', wrap: false);
-            $this->text(text: $rt->isInStock() ? '    X' : '', w: $col_stock, ln: false, border: 'B', wrap: false);
             $this->text(text: $this->cut($rt->getMemberName(), $col_adh), w: $col_adh, ln: false, border: 'B', wrap: false);
             $this->text(text: $this->cut($rt->getComments(), $col_comments), w: $col_comments, border: 'B', wrap: false);
         }
     }
 
+
+    /**
+     * Absolute URL of the object page
+     *
+     * @param LendObject $object Object
+     */
+    public function getObjectUrl(LendObject $object): string
+    {
+        return $this->preferences->getURL()
+            . $this->routeparser->urlFor('objectslend_object', ['id' => (string)$object->getId()]);
+    }
+
+    /**
+     * Draw a QR code to the object page in the top right corner
+     *
+     * Printed on a label stuck on the object, it opens the page to borrow
+     * or give it back.
+     *
+     * @param LendObject $object Object
+     *
+     * @return int Height used, caption included, in mm
+     */
+    private function drawQrCode(LendObject $object): int
+    {
+        $x = $this->getPageWidth() - $this->margins['right'] - self::QRCODE_SIZE;
+        $this->page->addContent(
+            $this->getBarcode(
+                type: 'QRCODE,M',
+                code: $this->getObjectUrl($object),
+                posx: $x,
+                posy: 10,
+                width: self::QRCODE_SIZE,
+                height: self::QRCODE_SIZE
+            )
+        );
+
+        $this->setFont('', 7);
+        $height = $this->text(
+            text: _T("Scan to open the object page", "objectslend"),
+            w: self::QRCODE_SIZE,
+            align: 'C',
+            x: $x,
+            y: 10 + self::QRCODE_SIZE
+        );
+        $this->setXY(x: $this->getLeft(), y: 10);
+
+        return self::QRCODE_SIZE + (int)ceil($height);
+    }
+
+    /**
+     * Width of a detail value, leaving room for the QR code
+     *
+     * @param int $width Picture width
+     */
+    private function getValueWidth(int $width): float
+    {
+        return $this->getContentWidth() - $width - 50 - self::QRCODE_SPACE;
+    }
+
+    /**
+     * Format a number, as the objects list printout does
+     *
+     * @param float $value    Value
+     * @param int   $decimals Number of decimals
+     */
+    private function formatNumber(float $value, int $decimals): string
+    {
+        return number_format(
+            num: $value,
+            decimals: $decimals,
+            decimal_separator: ',',
+            thousands_separator: ' '
+        );
+    }
 
     /**
      * Add a line in the array
@@ -236,7 +311,7 @@ class PdfObject extends Pdf
         $this->text(text: $this->cut($title, $padding), w: $padding, ln: false, x: $this->getLeft() + $width);
 
         $this->setFont('', 9);
-        $this->text(text: $value);
+        $this->text(text: $value, w: $this->getValueWidth($width));
     }
 
     /**
@@ -258,6 +333,6 @@ class PdfObject extends Pdf
         $this->text(text: $this->cut($title, $padding), w: $padding, ln: false, x: $this->getLeft() + $width);
 
         $this->setFont('', 9);
-        $this->writeHTML($html, x: $this->getX());
+        $this->writeHTML($html, x: $this->getX(), w: $this->getValueWidth($width));
     }
 }
