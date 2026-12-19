@@ -6,8 +6,8 @@ description: Prêt et location d'objets
 Un plugin [Galette](https://galette.eu) pour gérer les objets, et pour les
 prêter ou les louer aux membres.
 
-Version 3.0 is in preparation: [see what is
-coming](https://galette-plugins.github.io/plugin-objectslend/version-3.html).
+La version 3.0 est en préparation : [découvrez ce qui
+arrive](https://galette-plugins.github.io/plugin-objectslend/fr/version-3.html).
 
 Ce plugin fournit :
 
