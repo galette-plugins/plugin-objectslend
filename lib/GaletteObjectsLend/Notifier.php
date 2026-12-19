@@ -80,31 +80,71 @@ final readonly class Notifier
             [
                 'tref'      => self::TEXT_TAKEN,
                 'tsubject'  => _T("[{ASSO_NAME}] You borrowed {OBJECT_NAME}", "objectslend"),
-                'tbody'     => _T("Hello {NAME_ADH},{NEWLINE}You borrowed {OBJECT_NAME} on {RENT_BEGIN}; please give it back by {RENT_FORECAST}.{NEWLINE}{OBJECT_URL}{NEWLINE}See you soon!{NEWLINE}(this email was sent automatically)", "objectslend"),
+                'tbody'     => _T(
+                    //TRANS: do not translate words between braces, such as {ASSO_NAME}: they are replaced when the email is sent
+                    "Hello {NAME_ADH},\n\n"
+                    . "You borrowed {OBJECT_NAME} on {RENT_BEGIN}; please give it back by {RENT_FORECAST}.\n\n"
+                    . "{OBJECT_URL}\n\n"
+                    . "See you soon!\n\n"
+                    . "(this email was sent automatically)",
+                    "objectslend"
+                ),
                 'tcomment'  => _T("Object borrowed", "objectslend")
             ],
             [
                 'tref'      => self::TEXT_RESERVED,
                 'tsubject'  => _T("[{ASSO_NAME}] You reserved {OBJECT_NAME}", "objectslend"),
-                'tbody'     => _T("Hello {NAME_ADH},{NEWLINE}{OBJECT_NAME} is reserved for you from {RENT_BEGIN} to {RENT_FORECAST}. Come and pick it up from the first day.{NEWLINE}{OBJECT_URL}{NEWLINE}See you soon!{NEWLINE}(this email was sent automatically)", "objectslend"),
+                'tbody'     => _T(
+                    //TRANS: do not translate words between braces, such as {ASSO_NAME}: they are replaced when the email is sent
+                    "Hello {NAME_ADH},\n\n"
+                    . "{OBJECT_NAME} is reserved for you from {RENT_BEGIN} to {RENT_FORECAST}. Come and pick it up from the first day.\n\n"
+                    . "{OBJECT_URL}\n\n"
+                    . "See you soon!\n\n"
+                    . "(this email was sent automatically)",
+                    "objectslend"
+                ),
                 'tcomment'  => _T("Object reserved", "objectslend")
             ],
             [
                 'tref'      => self::TEXT_DECLINED,
                 'tsubject'  => _T("[{ASSO_NAME}] Your request for {OBJECT_NAME} has been declined", "objectslend"),
-                'tbody'     => _T("Hello {NAME_ADH},{NEWLINE}We are sorry: your request to borrow {OBJECT_NAME} from {RENT_BEGIN} to {RENT_FORECAST} has been declined.{NEWLINE}{DECLINE_REASON}{NEWLINE}{OBJECT_URL}{NEWLINE}(this email was sent automatically)", "objectslend"),
+                'tbody'     => _T(
+                    //TRANS: do not translate words between braces, such as {ASSO_NAME}: they are replaced when the email is sent
+                    "Hello {NAME_ADH},\n\n"
+                    . "We are sorry: your request to borrow {OBJECT_NAME} from {RENT_BEGIN} to {RENT_FORECAST} has been declined.\n\n"
+                    . "{DECLINE_REASON}\n\n"
+                    . "{OBJECT_URL}\n\n"
+                    . "(this email was sent automatically)",
+                    "objectslend"
+                ),
                 'tcomment'  => _T("Borrowing request declined", "objectslend")
             ],
             [
                 'tref'      => self::TEXT_REMINDER,
                 'tsubject'  => _T("[{ASSO_NAME}] {OBJECT_NAME} is expected back tomorrow", "objectslend"),
-                'tbody'     => _T("Hello {NAME_ADH},{NEWLINE}You borrowed {OBJECT_NAME} on {RENT_BEGIN}; please give it back tomorrow, {RENT_FORECAST}.{NEWLINE}{OBJECT_URL}{NEWLINE}Thank you!{NEWLINE}(this email was sent automatically)", "objectslend"),
+                'tbody'     => _T(
+                    //TRANS: do not translate words between braces, such as {ASSO_NAME}: they are replaced when the email is sent
+                    "Hello {NAME_ADH},\n\n"
+                    . "You borrowed {OBJECT_NAME} on {RENT_BEGIN}; please give it back tomorrow, {RENT_FORECAST}.\n\n"
+                    . "{OBJECT_URL}\n\n"
+                    . "Thank you!\n\n"
+                    . "(this email was sent automatically)",
+                    "objectslend"
+                ),
                 'tcomment'  => _T("Object return reminder", "objectslend")
             ],
             [
                 'tref'      => self::TEXT_OVERDUE,
                 'tsubject'  => _T("[{ASSO_NAME}] {OBJECT_NAME} should have been given back", "objectslend"),
-                'tbody'     => _T("Hello {NAME_ADH},{NEWLINE}You borrowed {OBJECT_NAME} on {RENT_BEGIN}, and it was expected back on {RENT_FORECAST}. Please give it back as soon as possible: other members may be waiting for it.{NEWLINE}{OBJECT_URL}{NEWLINE}Thank you!{NEWLINE}(this email was sent automatically)", "objectslend"),
+                'tbody'     => _T(
+                    //TRANS: do not translate words between braces, such as {ASSO_NAME}: they are replaced when the email is sent
+                    "Hello {NAME_ADH},\n\n"
+                    . "You borrowed {OBJECT_NAME} on {RENT_BEGIN}, and it was expected back on {RENT_FORECAST}. Please give it back as soon as possible: other members may be waiting for it.\n\n"
+                    . "{OBJECT_URL}\n\n"
+                    . "Thank you!\n\n"
+                    . "(this email was sent automatically)",
+                    "objectslend"
+                ),
                 'tcomment'  => _T("Object returned late", "objectslend")
             ]
         ];
