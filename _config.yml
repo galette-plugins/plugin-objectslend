@@ -19,7 +19,7 @@ plugin:
 # Pages shown as a presentation, with the colour of each band, and the plugins
 # they suggest at the end.
 landing:
-  version-3: [white, yellow, black, white, yellow]
+  version-3: [black, yellow, grey, black, yellow]
 related: [events, activities]
 
 # The theme takes the language from the first path segment and the page identity
