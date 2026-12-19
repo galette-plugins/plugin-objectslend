@@ -1085,6 +1085,7 @@ class ObjectsController extends GaletteRoutingTestCase
     public function testListShowsFilledColumns(): void
     {
         $this->setPrefs(member_rent: true);
+        $this->preferences->pref_currency = 'EUR';
         $this->logSuperAdmin();
 
         $body = (string)$this->app->handle($this->createRequest(route_name: 'objectslend_objects'))->getBody();
@@ -1106,7 +1107,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->assertStringContainsString('data-col-label="Dimensions"', $body);
         $this->assertStringContainsString('30 x 40 cm', $body);
         $this->assertStringNotContainsString('data-col-label="Weight"', $body);
-        $this->assertStringNotContainsString('€', $body);
+        $this->assertStringContainsString('€150.50', $body);
 
         //buy price is for staff
         $this->login->logout();
@@ -1428,10 +1429,105 @@ class ObjectsController extends GaletteRoutingTestCase
     }
 
     /**
+     * Amounts are shown and entered with the currency of the instance
+     */
+    public function testCurrency(): void
+    {
+        $this->preferences->pref_currency = 'EUR';
+        $object = $this->addObject(['price' => '1 250,5', 'rent_price' => '2,5', 'is_active' => '1']);
+        $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+        $this->assertSame(1250.5, $object->getPrice());
+        $this->assertSame(2.5, $object->getRentPrice());
+
+        $list = fn(): string => (string)$this->app->handle($this->createRequest(route_name: 'objectslend_objects'))->getBody();
+        $edit = fn(): string => (string)$this->app->handle(
+            $this->createRequest(route_name: 'objectslend_object_edit', route_args: ['id' => (string)$object->getId()])
+        )->getBody();
+
+        $body = $list();
+        $this->assertStringContainsString('€1,250.50', $body);
+        $this->assertStringContainsString('€2.50', $body);
+        $body = $edit();
+        $this->assertStringContainsString('id="rent_price" value="2.5" aria-describedby="rent_price-currency"/>', $body);
+        $this->assertStringContainsString('id="rent_price-currency">€</div>', $body);
+
+        $this->object_id = (int)$object->getId();
+        $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
+        $this->assertStringContainsString('data-currency="EUR"', $body);
+        $this->assertStringContainsString('id="amount" value="2.5" aria-describedby="amount-currency"/>', $body);
+
+        //no currency
+        $this->preferences->pref_currency = '';
+        $body = $list();
+        $this->assertStringContainsString('1,250.50', $body);
+        $this->assertStringNotContainsString('€', $body);
+        $this->assertStringContainsString('id="rent_price" value="2.5"/>', $edit());
+        $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
+        $this->assertStringContainsString('data-currency=""', $body);
+    }
+
+    /**
+     * Amounts have no more decimals than the currency, unless they already are stored
+     */
+    public function testAmountsDecimals(): void
+    {
+        $this->preferences->pref_currency = 'EUR';
+        $object = $this->addObject(['price' => '12,5', 'rent_price' => '2,5', 'is_active' => '1']);
+        $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+
+        $id = (string)$object->getId();
+        $post = function (array $data) use ($id): string {
+            $response = $this->app->handle(
+                $this->createRequest(
+                    route_name: 'objectslend_object_action_edit',
+                    route_args: ['id' => $id],
+                    method: 'POST'
+                )->withParsedBody($data + [
+                    'name' => 'Edited object',
+                    'description' => '',
+                    'serial' => '',
+                    'price' => '12.5',
+                    'rent_price' => '2.5',
+                    'dimension' => '',
+                    'weight' => '',
+                    'is_active' => '1'
+                ])
+            );
+            $this->assertSame(301, $response->getStatusCode());
+            return $response->getHeaderLine('Location');
+        };
+        $edit_url = $this->routeparser->urlFor('objectslend_object_edit', ['id' => $id]);
+
+        //nothing is stored, and the error is given once
+        $this->assertSame($edit_url, $post(['price' => '12.345', 'deposit' => '1.234']));
+        $this->expectFlashData(['error_detected' => ['Amount cannot have more than 2 decimals']]);
+        $stored = new LendObject($this->zdb, (int)$id);
+        $this->assertSame('New object', $stored->getName());
+        $this->assertSame(12.5, $stored->getPrice());
+
+        //posted values are proposed again
+        $body = (string)$this->app->handle(
+            $this->createRequest(route_name: 'objectslend_object_edit', route_args: ['id' => $id])
+        )->getBody();
+        $this->assertStringContainsString('id="price" value="12.345"', $body);
+
+        //prices set with another currency are kept, new ones follow the current one
+        $this->preferences->pref_currency = 'XPF';
+        $this->assertSame($edit_url, $post(['deposit' => '7.5']));
+        $this->expectFlashData(['error_detected' => ['Decimals are not allowed in amounts']]);
+        $this->assertSame($this->routeparser->urlFor('objectslend_objects'), $post(['deposit' => '7']));
+        $this->expectFlashData(['success_detected' => ['Object has been saved']]);
+        $stored = new LendObject($this->zdb, (int)$id);
+        $this->assertSame(12.5, $stored->getPrice());
+        $this->assertSame(7.0, $stored->getDeposit());
+    }
+
+    /**
      * A deposit is set on objects, shown before borrowing and recalled on return, never paid
      */
     public function testDeposit(): void
     {
+        $this->preferences->pref_currency = 'EUR';
         $object = $this->addObject(['deposit' => '1 50,5', 'rent_price' => '2', 'is_active' => '1']);
         $this->expectFlashData(['success_detected' => ['Object has been saved']]);
         $this->assertSame(150.5, $object->getDeposit());
@@ -1439,14 +1535,14 @@ class ObjectsController extends GaletteRoutingTestCase
 
         //list shows it along with the borrow price
         $body = (string)$this->app->handle($this->createRequest(route_name: 'objectslend_objects'))->getBody();
-        $this->assertStringContainsString('Deposit: 150.50', $body);
+        $this->assertStringContainsString('Deposit: €150.50', $body);
 
         //staff ask for it
         $this->setPrefs(member_rent: true, auto_contrib: true);
         $this->object_id = (int)$object->getId();
         $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
         $this->assertStringContainsString(
-            'Ask for a deposit of 150.50 when the object is picked up, and give it back on return.',
+            'Ask for a deposit of €150.50 when the object is picked up, and give it back on return.',
             $body
         );
         $this->login->logout();
@@ -1456,7 +1552,7 @@ class ObjectsController extends GaletteRoutingTestCase
         $this->logMember($this->dataAdherentOne());
         $body = (string)$this->app->handle($this->lendPageRequest('take'))->getBody();
         $this->assertStringContainsString(
-            'A deposit of 150.50 is asked when you pick the object up, and given back on return.',
+            'A deposit of €150.50 is asked when you pick the object up, and given back on return.',
             $body
         );
 
@@ -1473,7 +1569,7 @@ class ObjectsController extends GaletteRoutingTestCase
         //staff give it back on return
         $this->logSuperAdmin();
         $body = (string)$this->app->handle($this->lendPageRequest('return'))->getBody();
-        $this->assertStringContainsString('Give the deposit of 150.50 back.', $body);
+        $this->assertStringContainsString('Give the deposit of €150.50 back.', $body);
 
         //and it is cloned
         $object->clone();
