@@ -6,6 +6,9 @@ description: Prêt et location d'objets
 Un plugin [Galette](https://galette.eu) pour gérer les objets, et pour les
 prêter ou les louer aux membres.
 
+Version 3.0 is in preparation: [see what is
+coming](https://galette-plugins.github.io/plugin-objectslend/version-3.html).
+
 Ce plugin fournit :
 
 * gestion d'objets (description, taille, poids, prix, ...)
@@ -17,7 +20,7 @@ Ce plugin fournit :
 
 * [documentation](documentation.html)
 * [bogues et
-  fonctionnalités](https://bugs.galette.eu/projects/galette-plugin-objectslend)
+  fonctionnalités](https://github.com/galette-plugins/plugin-objectslend/issues)
 * [code source](https://github.com/galette-plugins/plugin-objectslend)
 * listes de diffusion :
   [utilisateurs](https://lists.mailman3.com/postorius/lists/galette-users.mailman3.com/),

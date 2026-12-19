@@ -6,6 +6,9 @@ description: Posojanje in najem predmetov
 Vtičnik [Galette](https://galette.eu) za upravljanje predmetov in njihovo
 posojanje ali najem članom.
 
+Version 3.0 is in preparation: [see what is
+coming](https://galette-plugins.github.io/plugin-objectslend/version-3.html).
+
 Ta vtičnik ponuja:
 
 * upravljanje objektov (opis, velikost, dolžina, cena, ...)
@@ -17,7 +20,7 @@ Ta vtičnik ponuja:
 
 * [dokumentacija](documentation.html)
 * [napake in
-  funkcije](https://bugs.galette.eu/projects/galette-plugin-objectslend)
+  funkcije](https://github.com/galette-plugins/plugin-objectslend/issues)
 * [izvorna koda](https://github.com/galette-plugins/plugin-objectslend)
 * poštni seznami:
   [uporabniki](https://lists.mailman3.com/postorius/lists/galette-users.mailman3.com/),

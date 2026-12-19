@@ -6,6 +6,9 @@ description: Object lending and renting
 A [Galette](https://galette.eu) plugin to manage objects, and to lend or rent
 them to members.
 
+Version 3.0 is in preparation: [see what is
+coming](https://galette-plugins.github.io/plugin-objectslend/version-3.html).
+
 Це розширення надає:
 
 * управління об'єктами (опис, розмір, довжина, ціна, ...)
@@ -17,7 +20,7 @@ them to members.
 
 * [documentation](documentation.html)
 * [bugs and
-  features](https://bugs.galette.eu/projects/galette-plugin-objectslend)
+  features](https://github.com/galette-plugins/plugin-objectslend/issues)
 * [source code](https://github.com/galette-plugins/plugin-objectslend)
 * mailing lists:
   [users](https://lists.mailman3.com/postorius/lists/galette-users.mailman3.com/),
