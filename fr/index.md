@@ -1,99 +1,98 @@
 ---
 title: Galette ObjectsLend
-description: Lend the equipment of your association, without spreadsheet or notebook
+description: Prêter le matériel de l’association, sans tableur ni cahier
 ---
 
-Members choose an object and their dates. The association sees what is out,
-booked or late.
+Les adhérents choisissent un objet et leurs dates. L'association voit ce qui est
+sorti, réservé ou en retard.
 
-Version 3.0 is in preparation, for Galette 1.4.
+La version 3.0 est en préparation, pour Galette 1.4.
 
-![The catalogue of objects, with their price and whether they are
-available](images/home/catalogue.png)
+![Le catalogue des objets, avec leur prix et leur
+disponibilité](images/home/catalogue.png)
 
-## Borrow now, or book for later
+## Emprunter tout de suite, ou réserver pour plus tard
 
-* **A calendar for each object** The days already taken are shown, and cannot be
-  chosen.
-* **The amount before confirming** A single price or a price per day, with the
-  deposit if there is one.
-* **Even an object already out** It can be booked for days when it will be free.
+* **Un calendrier par objet** Les jours déjà pris sont visibles et ne peuvent
+  pas être choisis.
+* **Le montant avant de valider** Prix unique ou par jour, avec la caution s'il
+  y en a une.
+* **Même un objet déjà sorti** On le réserve pour des jours où il sera libre.
 
-![Booking a marquee: the dates chosen on a calendar, the amount and the
-deposit](images/home/reserve.png)
+![La réservation d'un barnum : les dates choisies sur un calendrier, le montant
+et la caution](images/home/reserve.png)
 
-## Members know what they have, and when to give it back
+## Chaque adhérent sait ce qu'il a, et quand le rendre
 
-Their borrowings and bookings are on a single page, with a button to give back
-or to cancel.
+Ses emprunts et ses réservations sont sur une seule page, avec un bouton pour
+rendre ou annuler.
 
-Galette writes to them when they borrow, the day before the return, then if they
-are late.
+Galette lui écrit quand il emprunte, la veille du retour, puis en cas de retard.
 
-![The borrowings of a member, one of them late, and a
-booking](images/home/borrowings.png)
+![Les emprunts d'un adhérent, dont un en retard, et une
+réservation](images/home/borrowings.png)
 
-## Staff stay in control
+## Le personnel garde la main
 
-### Late returns
+### Retards
 
-Their number is in the menu, and a reminder can be sent from the page of the
-object.
+Leur nombre est dans le menu, et une relance part depuis la fiche de l'objet.
 
-### Requests
+### Demandes
 
-Accept or decline borrowings before they start, if you wish to.
+Accepter ou refuser les emprunts avant qu'ils commencent, si vous le souhaitez.
 
 ### QR code
 
-A PDF card to stick on the object: scan it to borrow or to give back.
+Une fiche PDF à coller sur l'objet : on la scanne pour emprunter ou rendre.
 
-### CSV exports
+### Exports CSV
 
-The inventory and the history of borrowings, for the annual report or the
-insurance.
+L'inventaire et l'historique des emprunts, pour le bilan ou l'assurance.
 
-![Statistics: borrowings over the last twelve
-months](images/home/statistics.png)
+![Les statistiques : les emprunts des douze derniers
+mois](images/home/statistics.png)
 
-## The association sets its own rules
+## L'association fixe ses règles
 
-### Price
+### Prix
 
-Free, at once or per day. The amount can create a contribution in Galette.
+Gratuit, en une fois ou par jour. La somme peut créer une contribution dans
+Galette.
 
-### Deposit
+### Caution
 
-Shown before borrowing, reminded on return, never recorded as income.
+Affichée avant l'emprunt, rappelée au retour, jamais comptée comme une recette.
 
-### Terms
+### Conditions de prêt
 
-Your own text, that members accept each time they borrow. Without a text,
-nothing is asked.
+Votre texte, que l'adhérent accepte à chaque emprunt. Sans texte, rien n'est
+demandé.
 
-### Duration
+### Durée
 
-A usual duration for each category, which suggests the return date.
+Une durée habituelle par catégorie, qui propose la date de retour.
 
-### Storage
+### Rangement
 
-Locations, to know where each object is.
+Des lieux, pour savoir où se trouve chaque objet.
 
-### Emails
+### Courriels
 
-All the texts can be changed in Galette.
+Tous les textes se modifient dans Galette.
 
-## Coming soon to your Galette
+## Bientôt dans votre Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 will be released for
-Galette 1.4. Until then, the button at the top of this page downloads the
-current version, for Galette 1.3: it is the one the documentation describes.
+ObjectsLend est un plugin libre et gratuit. La version 3.0 sortira pour Galette
+1.4. D'ici là, le bouton en haut de cette page télécharge la version actuelle,
+pour Galette 1.3 : c'est celle que décrit la documentation.
 
-**[Read the documentation](documentation.html)** [Ask a
+**[Lire la documentation](documentation.html)** [Poser une
 question](https://github.com/galette-plugins/plugin-objectslend/issues)
 
-### Already using ObjectsLend?
+### Vous utilisez déjà ObjectsLend ?
 
-Your objects and your borrowings are kept when you upgrade. The former statuses
-become storage locations, borrowing durations and an “in maintenance” state. You
-will only have to review your settings and enter your lending terms.
+Vos objets et vos emprunts sont conservés à la mise à jour. Les anciens statuts
+deviennent des lieux de rangement, des durées d'emprunt et un état « en
+maintenance ». Il restera à relire vos réglages et à saisir vos conditions de
+prêt.
