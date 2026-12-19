@@ -80,17 +80,16 @@ UPDATE galette_lend_rents SET date_end = COALESCE(
   WHERE date_end IS NULL
     AND rent_id NOT IN (SELECT rent_id FROM galette_lend_objects WHERE rent_id IS NOT NULL);
 
--- Neither has an object in maintenance
+-- Neither has an object in maintenance: what is left open without a member ends now
+UPDATE galette_lend_rents SET date_end = CURRENT_TIMESTAMP WHERE date_end IS NULL AND adherent_id IS NULL;
 UPDATE galette_lend_objects SET rent_id = NULL WHERE rent_id IN (
   SELECT rent_id FROM galette_lend_rents WHERE adherent_id IS NULL
 );
 
--- Without a member, rents in stock were stock moves, and the ones still open are now maintenance.
--- Others are kept: nothing tells past repairs from borrowings of members removed since.
-DELETE FROM galette_lend_rents WHERE adherent_id IS NULL AND (
-  date_end IS NULL
-  OR status_id IN (SELECT status_id FROM galette_lend_status WHERE in_stock = TRUE)
-);
+-- Without a member, rents in stock were stock moves.
+-- Others are kept: nothing tells repairs from borrowings of members removed since.
+DELETE FROM galette_lend_rents WHERE adherent_id IS NULL
+  AND status_id IN (SELECT status_id FROM galette_lend_status WHERE in_stock = TRUE);
 
 ALTER TABLE galette_lend_rents DROP COLUMN status_id;
 DROP TABLE galette_lend_status;
