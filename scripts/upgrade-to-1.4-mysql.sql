@@ -56,11 +56,11 @@ UPDATE galette_lend_category c SET rent_days = (
   HAVING COUNT(DISTINCT s.rent_day_number) = 1
 );
 
--- Only a member borrowing makes an object current rent
+-- An object in stock has no current rent
 UPDATE galette_lend_objects SET rent_id = NULL WHERE rent_id IN (
   SELECT r.rent_id FROM galette_lend_rents r
   INNER JOIN galette_lend_status s ON s.status_id = r.status_id
-  WHERE s.in_stock = 1 OR r.adherent_id IS NULL
+  WHERE s.in_stock = 1
 );
 
 -- Rents left open that are no longer current ended when the next one began
@@ -74,8 +74,17 @@ UPDATE galette_lend_rents r
   )
   WHERE r.date_end IS NULL AND o.object_id IS NULL;
 
--- Rents without a member were stock moves: history keeps borrowings only
-DELETE FROM galette_lend_rents WHERE adherent_id IS NULL;
+-- Neither has an object in maintenance
+UPDATE galette_lend_objects SET rent_id = NULL WHERE rent_id IN (
+  SELECT rent_id FROM galette_lend_rents WHERE adherent_id IS NULL
+);
+
+-- Without a member, rents in stock were stock moves, and the ones still open are now maintenance.
+-- Others are kept: nothing tells past repairs from borrowings of members removed since.
+DELETE FROM galette_lend_rents WHERE adherent_id IS NULL AND (
+  date_end IS NULL
+  OR status_id IN (SELECT status_id FROM galette_lend_status WHERE in_stock = 1)
+);
 
 ALTER TABLE galette_lend_rents DROP FOREIGN KEY galette_lend_rents_status_id_fkey;
 ALTER TABLE galette_lend_rents DROP COLUMN status_id;
