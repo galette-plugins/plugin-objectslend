@@ -6,8 +6,6 @@ description: Prêter le matériel de l’association, sans tableur ni cahier
 Les adhérents choisissent un objet et leurs dates. L'association voit ce qui est
 sorti, réservé ou en retard.
 
-La version 3.0 est en préparation, pour Galette 1.4.
-
 ![Le catalogue des objets, avec leur prix et leur
 disponibilité](images/home/catalogue.png)
 
@@ -81,11 +79,9 @@ Des lieux, pour savoir où se trouve chaque objet.
 
 Tous les textes se modifient dans Galette.
 
-## Bientôt dans votre Galette
+## Ready for your Galette
 
-ObjectsLend est un plugin libre et gratuit. La version 3.0 sortira pour Galette
-1.4. D'ici là, le bouton en haut de cette page télécharge la version actuelle,
-pour Galette 1.3 : c'est celle que décrit la documentation.
+ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 1.4.
 
 **[Lire la documentation](documentation.html)** [Poser une
 question](https://github.com/galette-plugins/plugin-objectslend/issues)
