@@ -3,23 +3,26 @@ title: Documentation
 description: Prêt et location d'objets
 ---
 
-This plugin lets members borrow, reserve and give back the objects of the
-association, and staff manage them:
+Ce plugin permet aux adhérents d'emprunter, de réserver et de rendre les objets
+de l'association, et au personnel de les gérer :
 
-* a catalogue of objects, with photos, which can be filtered by category and
-  availability,
-* a page for each object, with its details, an availability calendar and its
-  history,
-* borrowing for some days, or reserving for later, with an optional price and
-  deposit,
-* requests that staff accept or decline, if you wish to approve borrowings,
-* emails to borrowers, with return reminders and late notices,
-* overdue borrowings, statistics and CSV exports for staff,
-* printable object cards, with a QR code to the object page.
+* un catalogue d'objets, avec photos, à filtrer par catégorie et par
+  disponibilité,
+* une page par objet, avec ses caractéristiques, un calendrier de disponibilité
+  et son historique,
+* l'emprunt pour quelques jours, ou la réservation pour plus tard, avec un prix
+  et une caution facultatifs,
+* des demandes que le personnel accepte ou refuse, si vous souhaitez valider les
+  emprunts,
+* des courriels aux emprunteurs, avec rappels avant le retour et relances en cas
+  de retard,
+* les emprunts en retard, des statistiques et des exports CSV pour le personnel,
+* des fiches d'objets à imprimer, avec un QR code vers la page de l'objet.
 
-> **Note** — This page describes ObjectsLend 3.0, for Galette 1.4.
+> **Note** — Cette page décrit ObjectsLend 3.0, pour Galette 1.4.
 > 
-> Coming from an older version? Read [Upgrading to 3.0](#upgrading-to-30) first.
+> Vous venez d'une version plus ancienne ? Lisez d'abord [Passer à la
+> 3.0](#upgrading-to-30).
 
 ## Installation
 
@@ -27,7 +30,7 @@ Tout d'abord, téléchargez le plugin :
 
 * [Obtenir le dernier plugin ObjectsLend
   !](https://github.com/galette-plugins/plugin-objectslend/releases/latest)
-* [Obtenir la nightly du plugin ObjectysLend
+* [Obtenir la nightly du plugin ObjectsLend
   !](https://galette.eu/download/plugins/galette-plugin-objectslend-dev.tar.bz2)
 
 Extrayez l'archive téléchargée dans le dossier `plugins` de Galette. Par
@@ -48,153 +51,162 @@ Galette](https://doc.galette.eu/en/master/plugins/index.html#plugins-managment).
 
 Et c'est terminé, le plugin ObjectsLend est installé :)
 
-## Getting started
+## Premiers pas
 
-Once the plugin has been installed, an `Objects lend` group is added to Galette
-menu. Its settings are in the `Configuration` menu, under `Plugin settings`.
+Une fois le plugin installé, un groupe `Prêt d'objets` s'ajoute au menu de
+Galette. Ses réglages sont dans le menu `Configuration`, sous
+`Réglages des plugins`.
 
-1. Set the [preferences](#preferences): who can borrow, and how.
-2. Create the categories, from `Object categories` in the plugin settings.
-3. Add the objects, from `Objects list`.
+1. Réglez les [préférences](#preferences) : qui peut emprunter, et comment.
+2. Créez les catégories, depuis `Catégories d'objets` dans les réglages du
+   plugin.
+3. Ajoutez les objets, depuis `Liste des objets`.
 
-To discover the plugin, you can also load sample data: as long as there is no
-object, a button at the bottom of the preferences adds categories, storage
-locations and objects, along with borrowings given to existing members.
+Pour découvrir le plugin, vous pouvez aussi charger des données d'exemple : tant
+qu'il n'y a aucun objet, un bouton en bas des préférences ajoute des catégories,
+des lieux de rangement et des objets, ainsi que des emprunts attribués à des
+adhérents existants.
 
-> **Warning**
+> **Attention**
 > 
-> Do not load sample data on an instance you really use: the borrowings would
-> appear in the history of your members.
+> Ne chargez pas les données d'exemple sur une instance réellement utilisée :
+> les emprunts apparaîtraient dans l'historique de vos adhérents.
 
-## Objects
+## Objets
 
-### Categories
+### Catégories
 
-Objects are grouped in categories. A category may have a picture, and a number
-of **borrow days** used to suggest the return date. Without it, two days are
-suggested.
+Les objets sont regroupés en catégories. Une catégorie peut avoir une image, et
+un nombre de **jours d'emprunt** qui sert à proposer la date de retour. Sans ce
+nombre, deux jours sont proposés.
 
-![The form of a category](images/3.0/category_edit.png)
+![Le formulaire d'une catégorie](images/3.0/category_edit.png)
 
-### Adding an object
+### Ajouter un objet
 
-Only the name is mandatory. Fields left empty are not shown in lists and pages.
+Seul le nom est obligatoire. Les champs laissés vides n'apparaissent ni dans les
+listes ni sur les pages.
 
-![The form of an object](images/3.0/object_edit.png)
+![Le formulaire d'un objet](images/3.0/object_edit.png)
 
-* **Price** is the value of the object. Members do not see it.
-* **Borrow price** is what a borrower pays, either once or, with **Price per
-  rental day**, for each day. The first and last days both count: from the 16th
-  to the 18th, three days are paid.
-* **Deposit** is shown before borrowing, and staff are reminded to give it back
-  on return. It is never recorded as a contribution.
-* **Dimensions** are a free text: write the unit along with them.
-* **Storage location** tells where the object is. Locations are created from
-  `Storage locations`, in the plugin menu; they are only useful if you store
-  objects in several places.
-* **In maintenance**: the object cannot be borrowed for now (repair, cleaning,
-  missing piece...), but it can be reserved for later.
-* **Active**: uncheck it once the object is withdrawn (sold, given,
-  destroyed...). It can no longer be borrowed, and its history is kept.
+* **Prix** est la valeur de l'objet. Les adhérents ne la voient pas.
+* **Prix location** est ce que paie l'emprunteur, soit une seule fois, soit pour
+  chaque jour avec **Prix par jour de location**. Le premier et le dernier jour
+  comptent tous les deux : du 16 au 18, trois jours sont payés.
+* **Caution** est affichée avant l'emprunt, et le personnel est invité à la
+  rendre au retour de l'objet. Elle n'est jamais enregistrée comme contribution.
+* **Dimensions** est un texte libre : indiquez aussi l'unité.
+* **Lieu de rangement** indique où se trouve l'objet. Les lieux se créent depuis
+  `Lieux de rangement`, dans le menu du plugin ; ils ne servent que si vous
+  rangez les objets à plusieurs endroits.
+* **En maintenance** : l'objet ne peut pas être emprunté pour l'instant
+  (réparation, nettoyage, pièce manquante...), mais il peut être réservé pour
+  plus tard.
+* **Actif** : décochez cette case quand l'objet est retiré (vendu, donné,
+  détruit...). Il ne peut plus être emprunté, et son historique est conservé.
 
-Besides its main photo, an object can have up to 8 other photos, shown on its
-page.
+En plus de sa photo principale, un objet peut avoir jusqu'à 8 autres photos,
+affichées sur sa page.
 
-Amounts use the currency set in Galette preferences.
+Les montants utilisent la devise définie dans les préférences de Galette.
 
-### Objects list
+### Liste des objets
 
-Members see a catalogue of cards, with a button on each one to borrow, reserve
-or give back the object.
+Les adhérents voient un catalogue de cartes, avec sur chacune un bouton pour
+emprunter, réserver ou rendre l'objet.
 
-![The catalogue, as a member sees it](images/3.0/catalogue.png)
+![Le catalogue, tel que le voit un adhérent](images/3.0/catalogue.png)
 
-Staff see a table, with more details. Everyone can switch between both with the
-buttons above the list.
+Le personnel voit un tableau, plus détaillé. Chacun peut passer de l'un à
+l'autre avec les boutons au-dessus de la liste.
 
-![The table, as staff see it](images/3.0/list.png)
+![Le tableau, tel que le voit le personnel](images/3.0/list.png)
 
-### Object page
+### Page d'un objet
 
-Click on the name of an object to open its page: characteristics, photos, and a
-calendar of the days it is taken. Staff also get its history, and its figures
-for the last twelve months.
+Cliquez sur le nom d'un objet pour ouvrir sa page : caractéristiques, photos et
+calendrier des jours où il est pris. Le personnel y trouve aussi son historique,
+et ses chiffres des douze derniers mois.
 
-![The page of an object, as staff see it](images/3.0/object.png)
+![La page d'un objet, telle que la voit le personnel](images/3.0/object.png)
 
-### Object card
+### Fiche d'un objet
 
-A PDF card of the object can be printed, from the table or from the object page.
-Its QR code leads to the object page: stick the card on the object, then scan it
-to borrow the object or to give it back.
+Une fiche PDF de l'objet peut être imprimée, depuis le tableau ou depuis la page
+de l'objet. Son QR code mène à la page de l'objet : collez la fiche sur l'objet,
+puis scannez-la pour l'emprunter ou le rendre.
 
-![A printed card, with its QR code](images/3.0/card.png)
+![Une fiche imprimée, avec son QR code](images/3.0/card.png)
 
-## Borrowing
+## Emprunts
 
-### Borrow or reserve
+### Emprunter ou réserver
 
-Choose the first day and the day of return, by typing them or on the calendar.
-Days already taken cannot be chosen. The amount to pay is updated as you change
-the dates.
+Choisissez le premier jour et le jour du retour, au clavier ou sur le
+calendrier. Les jours déjà pris ne peuvent pas être choisis. Le montant à payer
+se met à jour quand vous changez les dates.
 
-![Borrowing an object](images/3.0/borrow.png)
+![L'emprunt d'un objet](images/3.0/borrow.png)
 
-* If the first day is today, the object is borrowed right away.
-* If it is later, the object is **reserved**. This is possible even while it is
-  borrowed or in maintenance.
+* Si le premier jour est aujourd'hui, l'objet est emprunté immédiatement.
+* S'il est plus tard, l'objet est **réservé**. C'est possible même s'il est
+  emprunté ou en maintenance à ce moment-là.
 
-A reservation is picked up from its first day, with the **Borrow now** button;
-this is also when it is paid. A reservation that nobody picks up stops blocking
-the object after its last day.
+Une réservation se retire à partir de son premier jour, avec le bouton
+**Emprunter maintenant** ; c'est aussi à ce moment qu'elle est payée. Une
+réservation que personne ne retire cesse de bloquer l'objet après son dernier
+jour.
 
-Staff choose the member they lend the object to, and can change the amount.
+Le personnel choisit l'adhérent à qui il prête l'objet, et peut modifier le
+montant.
 
-### My borrowings
+### Mes emprunts
 
-Members find the objects they hold, their reservations and the objects they gave
-back on a single page, from their dashboard or the plugin menu. They can give an
-object back and cancel a reservation there.
+Les adhérents retrouvent sur une seule page les objets qu'ils ont, leurs
+réservations et les objets qu'ils ont rendus, depuis leur tableau de bord ou le
+menu du plugin. Ils peuvent y rendre un objet et annuler une réservation.
 
-![The borrowings of a member](images/3.0/borrowings.png)
+![Les emprunts d'un adhérent](images/3.0/borrowings.png)
 
-Staff open the same page for any member with **Borrowed objects**, on the member
-card.
+Le personnel ouvre la même page pour n'importe quel adhérent avec **Objets
+empruntés**, sur la fiche de l'adhérent.
 
-### Requests
+### Demandes
 
-If staff have to accept borrowings, members send a request instead of borrowing.
-The days they ask for are kept until staff answer, from `Requests to accept` in
-the plugin menu:
+Si le personnel doit accepter les emprunts, les adhérents envoient une demande
+au lieu d'emprunter. Les jours demandés sont bloqués jusqu'à la réponse du
+personnel, qui se fait depuis `Demandes à accepter` dans le menu du plugin :
 
-![The requests waiting for an answer](images/3.0/requests.png)
+![Les demandes en attente de réponse](images/3.0/requests.png)
 
-* an accepted request becomes a reservation, that the member picks up from its
-  first day,
-* a declined request frees the days. The reason, if there is one, is sent to the
-  member.
+* une demande acceptée devient une réservation, que l'adhérent retire à partir
+  de son premier jour,
+* une demande refusée libère les jours. Le motif, s'il y en a un, est envoyé à
+  l'adhérent.
 
-### Overdue borrowings
+### Emprunts en retard
 
-An object is overdue from the day after its expected return. Staff get the
-number of overdue objects in the plugin menu, with their list. From the page of
-an object, they can send a late return notice to the borrower, when emails are
-enabled.
+Un objet est en retard à partir du lendemain de son retour prévu. Le personnel
+voit le nombre d'objets en retard dans le menu du plugin, avec leur liste.
+Depuis la page d'un objet, il peut envoyer une relance à l'emprunteur, si les
+courriels sont activés.
 
-## Emails
+## Courriels {#emails}
 
-Borrowers receive an email:
+Les emprunteurs reçoivent un courriel :
 
-* when they borrow or reserve an object,
-* when staff accept or decline their request,
-* the day before the expected return,
-* the day after it if the object is not given back, then once a week.
+* quand ils empruntent ou réservent un objet,
+* quand le personnel accepte ou refuse leur demande,
+* la veille du retour prévu,
+* le lendemain si l'objet n'est pas rendu, puis une fois par semaine.
 
-The texts can be changed from `Emails content`, in the `Configuration` menu.
-Emails must be enabled in Galette, and members need an email address.
+Les textes se modifient depuis `Contenu des courriels`, dans le menu
+`Configuration`. Les courriels doivent être activés dans Galette, et les
+adhérents doivent avoir une adresse de courriel.
 
-Return reminders and late notices are sent by a command, to run **once a day**
-from Galette directory. For example, with a cron job every day at 8:00:
+Les rappels et les relances sont envoyés par une commande, à lancer **une fois
+par jour** depuis le dossier de Galette. Par exemple, avec une tâche cron tous
+les jours à 8 h :
 
 ```
 0 8 * * * cd /var/www/html/galette && php bin/console objectslend:reminders
@@ -202,110 +214,117 @@ from Galette directory. For example, with a cron job every day at 8:00:
 
 > **Note**
 > 
-> As emails contain a link to the object, the address of your instance must be
-> set in Galette advanced configuration. Otherwise, the command stops with an
-> error.
+> Comme les courriels contiennent un lien vers l'objet, l'adresse de votre
+> instance doit être définie dans la configuration avancée de Galette. Sinon, la
+> commande s'arrête avec une erreur.
 
-## Statistics and exports
+## Statistiques et exports
 
-`Lend statistics` shows the borrowings over time, the most borrowed objects,
-those nobody borrowed, late returns, and the objects and their value for each
-category.
+`Statistiques des prêts` montre les emprunts au fil du temps, les objets les
+plus empruntés, ceux que personne n'a empruntés, les retards, ainsi que les
+objets et leur valeur par catégorie.
 
-![The statistics](images/3.0/statistics.png)
+![Les statistiques](images/3.0/statistics.png)
 
-* **Borrowings**: the button of the statistics page exports those of the chosen
-  period as CSV.
-* **Objects**: select them in the table, then choose to export them as CSV or to
-  print the list.
+* **Emprunts** : le bouton de la page de statistiques exporte en CSV ceux de la
+  période choisie.
+* **Objets** : sélectionnez-les dans le tableau, puis choisissez de les exporter
+  en CSV ou d'imprimer la liste.
 
-## Préférences
+## Préférences {#preferences}
 
-Preferences are in the `Configuration` menu, under `Plugin settings`, then
-`Objects lend`.
+Les préférences sont dans le menu `Configuration`, sous `Réglages des plugins`,
+puis `Prêt d'objets`.
 
 ![Les préférences du plugin](images/3.0/preferences.png)
 
-* **Members can borrow**: when disabled, only staff lend objects and take them
-  back.
-* **Staff accept requests**: members ask for an object, staff accept or decline.
-* **Send emails to borrowers**: see [Emails](#emails).
-* **Terms and conditions**: members must accept them each time they borrow an
-  object. Leave them empty to ask for nothing.
-* **Generate contribution**: when an object with a price is borrowed, the amount
-  is recorded as a contribution of the member, with the type and text you
-  choose. The type must be a donation one, not a membership fee.
-* **Max picture size**: leave 0 to follow Galette preferences.
+* **Les adhérents peuvent emprunter** : si cette option est désactivée, seul le
+  personnel prête les objets et les récupère.
+* **Le personnel accepte les demandes** : les adhérents demandent un objet, le
+  personnel accepte ou refuse.
+* **Envoyer des courriels aux emprunteurs** : voir [Courriels](#emails).
+* **Conditions générales** : les adhérents doivent les accepter à chaque
+  emprunt. Laissez vide pour ne rien demander.
+* **Générer une contribution** : quand un objet payant est emprunté, le montant
+  est enregistré comme contribution de l'adhérent, avec le type et le texte de
+  votre choix. Ce doit être un type de don, et non de cotisation.
+* **Taille maximale de l'image** : laissez 0 pour suivre les préférences de
+  Galette.
 
 ## Permissions
 
-The plugin adds four permissions to the Galette ones:
+Le plugin ajoute quatre permissions à celles de Galette :
 
-| Permission                                                    | Given by default to |
-| ------------------------------------------------------------- | ------------------- |
-| Create, edit and print objects                                | staff members       |
-| Lend objects to members, give them back and see their history | staff members       |
-| Manage objects categories and storage locations               | staff members       |
-| Remove objects, categories and storage locations              | administrators      |
+| Permission                                                          | Donnée par défaut aux |
+| ------------------------------------------------------------------- | --------------------- |
+| Créer, modifier et imprimer les objets                              | membres du bureau     |
+| Prêter des objets aux adhérents, les rendre et voir leur historique | membres du bureau     |
+| Gérer les catégories d'objets et les lieux de rangement             | membres du bureau     |
+| Supprimer les objets, les catégories et les lieux de rangement      | administrateurs       |
 
-On this page, "staff" means anyone who has the matching permission. Preferences
-are for administrators only.
+Sur cette page, « le personnel » désigne toute personne qui a la permission
+correspondante. Les préférences sont réservées aux administrateurs.
 
-## For developers
+## Pour les développeurs
 
-Other plugins can react when an object is requested, reserved, borrowed or given
-back. See [the events in the
-README](https://github.com/galette-plugins/plugin-objectslend#events).
+D'autres plugins peuvent réagir quand un objet est demandé, réservé, emprunté ou
+rendu. Voir [les évènements dans le
+README](https://github.com/galette-plugins/plugin-objectslend#events) (en
+anglais).
 
-## Upgrading to 3.0
+## Passer à la 3.0 {#upgrading-to-30}
 
-Objects, borrowings and photos are kept, but some data is converted, and some is
-removed.
+Les objets, les emprunts et les photos sont conservés, mais certaines données
+sont converties, et d'autres supprimées.
 
-> **Warning**
+> **Attention**
 > 
-> **Back up your database before upgrading**: you cannot go back to the previous
-> version without it.
+> **Sauvegardez votre base de données avant la mise à jour** : sans cette
+> sauvegarde, vous ne pourrez pas revenir à la version précédente.
 
-### Before upgrading
+### Avant la mise à jour
 
-* Upgrade Galette to 1.4.
-* Check that Galette can write in its photos directory: photos that were only in
-  the database are written there during the upgrade. If this fails, they stay in
-  the database and you can run the upgrade again.
+* Mettez Galette à jour en 1.4.
+* Vérifiez que Galette peut écrire dans son dossier de photos : celles qui
+  n'étaient que dans la base de données y sont écrites pendant la mise à jour.
+  En cas d'échec, elles restent dans la base et vous pouvez relancer la mise à
+  jour.
 
-### Statuses are gone
+### Les statuts disparaissent
 
-Statuses mixed up storage places, kinds of borrowing and repairs. They are
-converted:
+Les statuts mélangeaient lieux de rangement, types d'emprunt et réparations. Ils
+sont convertis :
 
-| Before                                         | After                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Several "in stock" statuses in use             | Storage locations; each object is put where it last was                                 |
-| A single "in stock" status in use              | Nothing: there is no location to choose                                                 |
-| Object out, with a member                      | Still borrowed by this member                                                           |
-| Object out, without a member (repair, lost...) | Object in maintenance                                                                   |
-| Borrow duration of a status                    | Borrow days of the category, if its objects were always borrowed with the same duration |
-| Statuses that were never used                  | Removed                                                                                 |
+| Avant                                             | Après                                                                                        |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Plusieurs statuts « en stock » utilisés           | Des lieux de rangement ; chaque objet est placé dans le dernier où il se trouvait            |
+| Un seul statut « en stock » utilisé               | Rien : il n'y a pas de lieu à choisir                                                        |
+| Objet sorti, chez un adhérent                     | Toujours emprunté par cet adhérent                                                           |
+| Objet sorti, sans adhérent (réparation, perte...) | Objet en maintenance                                                                         |
+| Durée d'emprunt d'un statut                       | Jours d'emprunt de la catégorie, si ses objets ont toujours été empruntés pour la même durée |
+| Statuts jamais utilisés                           | Supprimés                                                                                    |
 
-### What is removed
+### Ce qui est supprimé
 
-* History lines without a member: they recorded stock moves, not borrowings.
-* Display preferences: lists and pages show the fields that are filled in.
-* The size of thumbnails, which is now fixed.
-* The terms and conditions written in the plugin: members have nothing to accept
-  until you write your own in the preferences.
+* Les lignes d'historique sans adhérent : elles notaient des mouvements de
+  stock, pas des emprunts.
+* Les préférences d'affichage : les listes et les pages montrent les champs
+  remplis.
+* La taille des miniatures, désormais fixe.
+* Les conditions générales écrites dans le plugin : les adhérents n'ont rien à
+  accepter tant que vous n'avez pas saisi les vôtres dans les préférences.
 
-### Prices per day
+### Prix par jour
 
-A price per day was charged only once, whatever the duration. It is now charged
-**for each day**: check the price of your objects.
+Un prix par jour n'était compté qu'une fois, quelle que soit la durée. Il l'est
+désormais **pour chaque jour** : vérifiez le prix de vos objets.
 
-### After upgrading
+### Après la mise à jour
 
-1. Check the objects in maintenance: make them available again, or inactive.
-2. Check the storage locations and the borrow days of categories.
-3. Write your terms and conditions, if you need some.
-4. Check who has the new [permissions](#permissions).
-5. Emails to borrowers are enabled: check their texts and add the [daily
-   command](#emails), or disable them in the preferences.
+1. Vérifiez les objets en maintenance : rendez-les de nouveau disponibles, ou
+   inactifs.
+2. Vérifiez les lieux de rangement et les jours d'emprunt des catégories.
+3. Écrivez vos conditions générales, si vous en avez besoin.
+4. Vérifiez qui a les nouvelles [permissions](#permissions).
+5. Les courriels aux emprunteurs sont activés : vérifiez leurs textes et ajoutez
+   la [commande quotidienne](#emails), ou désactivez-les dans les préférences.
