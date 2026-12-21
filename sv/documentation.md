@@ -1,37 +1,36 @@
 ---
-title: Documentation
-description: Object lending and renting
+title: Dokumentation
+description: Utlåning och uthyrning av föremål
 ---
 
-This plugin lets members borrow, reserve and give back the objects of the
-association, and staff manage them:
+Med insticksmodulen kan medlemmar låna, reservera och lämna tillbaka föreningens
+föremål, och personalen kan hantera dem:
 
-* a catalogue of objects, with photos, which can be filtered by category and
-  availability,
-* a page for each object, with its details, an availability calendar and its
-  history,
-* borrowing for some days, or reserving for later, with an optional price and
-  deposit,
-* requests that staff accept or decline, if you wish to approve borrowings,
-* emails to borrowers, with return reminders and late notices,
-* overdue borrowings, statistics and CSV exports for staff,
-* printable object cards, with a QR code to the object page.
+* en katalog med bilder som kan filtreras efter kategori och tillgänglighet,
+* en sida per föremål med detaljer, tillgänglighetskalender och historik,
+* lån under några dagar eller reservation för senare, med valfritt pris och
+  deposition,
+* förfrågningar som personalen godkänner eller avslår om ni vill godkänna lånen,
+* e-post till låntagare med påminnelser om återlämning och försenade lån,
+* försenade lån, statistik och CSV-exporter för personalen,
+* utskrivbara föremålskort med en QR-kod till föremålets sida.
 
-> **Note** — This page describes ObjectsLend 3.0, for Galette 1.4.
+> **Obs** — Sidan beskriver ObjectsLend 3.0 för Galette 1.4.
 > 
-> Coming from an older version? Read [Upgrading to 3.0](#upgrading-to-30) first.
+> Uppgraderar du från en äldre version? Läs [Uppgradering till
+> 3.0](#upgrading-to-30) först.
 
 ## Installation
 
-First of all, download the plugin:
+Hämta först insticksmodulen:
 
-* [Get latest ObjectsLend
-  plugin!](https://github.com/galette-plugins/plugin-objectslend/releases/latest)
-* [Get ObjectsLend plugin nightly
-  build!](https://galette.eu/download/plugins/galette-plugin-objectslend-dev.tar.bz2)
+* [Hämta senaste
+  ObjectsLend-insticksmodulen!](https://github.com/galette-plugins/plugin-objectslend/releases/latest)
+* [Hämta nattbygget av
+  ObjectsLend-insticksmodulen!](https://galette.eu/download/plugins/galette-plugin-objectslend-dev.tar.bz2)
 
-Extract the downloaded archive in Galette `plugins` directory. For example,
-under linux (replacing `{url}` and `{version}` with correct values):
+Packa upp det hämtade arkivet i Galettes katalog `plugins`. Under Linux kan du
+till exempel ersätta `{url}` och `{version}` med rätt värden:
 
 ```bash
 $ cd /var/www/html/galette/plugins
@@ -39,272 +38,274 @@ $ wget {url}
 $ tar xjvf galette-plugin-objectslend-{version}.tar.bz2
 ```
 
-## Database initialisation
+## Initiera databasen
 
-In order to work, this plugin requires several tables in the database. See
-[Galette plugins management
-interface](https://doc.galette.eu/en/master/plugins/index.html#plugins-managment).
+Insticksmodulen behöver flera tabeller i databasen för att fungera. Se [Galettes
+gränssnitt för
+insticksmoduler](https://doc.galette.eu/en/master/plugins/index.html#plugins-managment).
 
-And this is finished; ObjectsLend plugin is installed :)
+Klart, ObjectsLend-insticksmodulen är installerad :)
 
-## Getting started
+## Komma igång
 
-Once the plugin has been installed, an `Objects lend` group is added to Galette
-menu. Its settings are in the `Configuration` menu, under `Plugin settings`.
+När insticksmodulen installerats läggs gruppen `Objects lend` till i Galettes
+meny. Inställningarna finns under `Plugin settings` i menyn `Configuration`.
 
-1. Set the [preferences](#preferences): who can borrow, and how.
-2. Create the categories, from `Object categories` in the plugin settings.
-3. Add the objects, from `Objects list`.
+1. Ange [inställningarna](#preferences): vilka som får låna och hur.
+2. Skapa kategorierna via `Object categories` i insticksmodulens inställningar.
+3. Lägg till föremålen via `Objects list`.
 
-To discover the plugin, you can also load sample data: as long as there is no
-object, a button at the bottom of the preferences adds categories, storage
-locations and objects, along with borrowings given to existing members.
+För att bekanta dig med insticksmodulen kan du också läsa in exempeldata. Så
+länge det inte finns några föremål lägger en knapp längst ned i inställningarna
+till kategorier, förvaringsplatser och föremål samt lån till befintliga
+medlemmar.
 
-> **Warning**
+> **Varning**
 > 
-> Do not load sample data on an instance you really use: the borrowings would
-> appear in the history of your members.
+> Läs inte in exempeldata i en instans du använder på riktigt. Lånen skulle
+> visas i medlemmarnas historik.
 
-## Objects
+## Föremål
 
-### Categories
+### Kategorier
 
-Objects are grouped in categories. A category may have a picture, and a number
-of **borrow days** used to suggest the return date. Without it, two days are
-suggested.
+Föremål delas in i kategorier. En kategori kan ha en bild och ett antal
+**lånedagar** som används för att föreslå återlämningsdatum. Utan det föreslås
+två dagar.
 
-![The form of a category](images/3.0/category_edit.png)
+![Formuläret för en kategori](images/3.0/category_edit.png)
 
-### Adding an object
+### Lägg till ett föremål
 
-Only the name is mandatory. Fields left empty are not shown in lists and pages.
+Bara namnet är obligatoriskt. Tomma fält visas inte i listor och på sidor.
 
-![The form of an object](images/3.0/object_edit.png)
+![Formuläret för ett föremål](images/3.0/object_edit.png)
 
-* **Price** is the value of the object. Members do not see it.
-* **Borrow price** is what a borrower pays, either once or, with **Price per
-  rental day**, for each day. The first and last days both count: from the 16th
-  to the 18th, three days are paid.
-* **Deposit** is shown before borrowing, and staff are reminded to give it back
-  on return. It is never recorded as a contribution.
-* **Dimensions** are a free text: write the unit along with them.
-* **Storage location** tells where the object is. Locations are created from
-  `Storage locations`, in the plugin menu; they are only useful if you store
-  objects in several places.
-* **In maintenance**: the object cannot be borrowed for now (repair, cleaning,
-  missing piece...), but it can be reserved for later.
-* **Active**: uncheck it once the object is withdrawn (sold, given,
-  destroyed...). It can no longer be borrowed, and its history is kept.
+* **Pris** är föremålets värde. Medlemmarna ser det inte.
+* **Lånepris** är vad låntagaren betalar, antingen en gång eller, med **Pris per
+  hyresdag**, för varje dag. Både första och sista dagen räknas. Från den 16:e
+  till den 18:e betalas tre dagar.
+* **Deposition** visas före lånet och personalen påminns om att lämna tillbaka
+  den när föremålet återlämnas. Den registreras aldrig som bidrag.
+* **Mått** är fritext. Ange även enheten.
+* **Förvaringsplats** anger var föremålet finns. Platser skapas via
+  `Storage locations` i insticksmodulens meny och behövs bara om föremål
+  förvaras på flera ställen.
+* **Under underhåll**: föremålet kan för närvarande inte lånas ut (reparation,
+  rengöring, saknad del ...), men kan reserveras för senare.
+* **Aktiv**: avmarkera när föremålet tas ur bruk (sålt, bortgivet, förstört
+  ...). Det kan inte längre lånas men historiken behålls.
 
-Besides its main photo, an object can have up to 8 other photos, shown on its
-page.
+Utöver huvudbilden kan ett föremål ha upp till 8 andra bilder som visas på dess
+sida.
 
-Amounts use the currency set in Galette preferences.
+Beloppen använder valutan i Galettes inställningar.
 
-### Objects list
+### Föremålslista
 
-Members see a catalogue of cards, with a button on each one to borrow, reserve
-or give back the object.
+Medlemmarna ser en kortkatalog med en knapp för att låna, reservera eller lämna
+tillbaka varje föremål.
 
-![The catalogue, as a member sees it](images/3.0/catalogue.png)
+![Katalogen som en medlem ser den](images/3.0/catalogue.png)
 
-Staff see a table, with more details. Everyone can switch between both with the
-buttons above the list.
+Personalen ser en tabell med fler detaljer. Alla kan växla mellan vyerna med
+knapparna ovanför listan.
 
-![The table, as staff see it](images/3.0/list.png)
+![Tabellen som personalen ser den](images/3.0/list.png)
 
-### Object page
+### Föremålets sida
 
-Click on the name of an object to open its page: characteristics, photos, and a
-calendar of the days it is taken. Staff also get its history, and its figures
-for the last twelve months.
+Klicka på ett föremåls namn för att öppna sidan med egenskaper, bilder och en
+kalender över upptagna dagar. Personalen ser också historik och siffror för de
+senaste tolv månaderna.
 
-![The page of an object, as staff see it](images/3.0/object.png)
+![Ett föremåls sida som personalen ser den](images/3.0/object.png)
 
-### Object card
+### Föremålskort
 
-A PDF card of the object can be printed, from the table or from the object page.
-Its QR code leads to the object page: stick the card on the object, then scan it
-to borrow the object or to give it back.
+Ett PDF-kort för föremålet kan skrivas ut från tabellen eller föremålets sida.
+QR-koden leder till föremålets sida. Fäst kortet på föremålet och skanna det för
+att låna eller lämna tillbaka föremålet.
 
-![A printed card, with its QR code](images/3.0/card.png)
+![Ett utskrivet kort med QR-kod](images/3.0/card.png)
 
-## Borrowing
+## Låna
 
-### Borrow or reserve
+### Låna eller reservera
 
-Choose the first day and the day of return, by typing them or on the calendar.
-Days already taken cannot be chosen. The amount to pay is updated as you change
-the dates.
+Välj första dagen och återlämningsdagen genom att skriva dem eller använda
+kalendern. Upptagna dagar kan inte väljas. Beloppet uppdateras när du ändrar
+datumen.
 
-![Borrowing an object](images/3.0/borrow.png)
+![Låna ett föremål](images/3.0/borrow.png)
 
-* If the first day is today, the object is borrowed right away.
-* If it is later, the object is **reserved**. This is possible even while it is
-  borrowed or in maintenance.
+* Om första dagen är i dag lånas föremålet ut direkt.
+* Om den ligger senare blir föremålet **reserverat**. Det går även när föremålet
+  är utlånat eller under underhåll.
 
-A reservation is picked up from its first day, with the **Borrow now** button;
-this is also when it is paid. A reservation that nobody picks up stops blocking
-the object after its last day.
+En reservation hämtas ut från och med första dagen med knappen **Låna nu**. Då
+betalas den också. En reservation som ingen hämtar ut blockerar inte längre
+föremålet efter sista dagen.
 
-Staff choose the member they lend the object to, and can change the amount.
+Personalen väljer medlemmen som får låna föremålet och kan ändra beloppet.
 
-### My borrowings
+### Mina lån
 
-Members find the objects they hold, their reservations and the objects they gave
-back on a single page, from their dashboard or the plugin menu. They can give an
-object back and cancel a reservation there.
+Medlemmarna hittar sina utlånade föremål, reservationer och återlämnade föremål
+på en enda sida från kontrollpanelen eller insticksmodulens meny. Där kan de
+lämna tillbaka ett föremål och avboka en reservation.
 
-![The borrowings of a member](images/3.0/borrowings.png)
+![En medlems lån](images/3.0/borrowings.png)
 
-Staff open the same page for any member with **Borrowed objects**, on the member
-card.
+Personalen kan öppna samma sida för valfri medlem med **Lånade föremål** på
+medlemskortet.
 
-### Requests
+### Förfrågningar
 
-If staff have to accept borrowings, members send a request instead of borrowing.
-The days they ask for are kept until staff answer, from `Requests to accept` in
-the plugin menu:
+Om personalen måste godkänna lån skickar medlemmarna en förfrågan i stället för
+att låna direkt. Dagarna de frågar efter hålls reserverade tills personalen
+svarar via `Requests to accept` i insticksmodulens meny:
 
-![The requests waiting for an answer](images/3.0/requests.png)
+![Förfrågningar som väntar på svar](images/3.0/requests.png)
 
-* an accepted request becomes a reservation, that the member picks up from its
-  first day,
-* a declined request frees the days. The reason, if there is one, is sent to the
-  member.
+* en godkänd förfrågan blir en reservation som medlemmen hämtar från och med
+  första dagen,
+* en avslagen förfrågan frigör dagarna. Eventuell motivering skickas till
+  medlemmen.
 
-### Overdue borrowings
+### Försenade lån
 
-An object is overdue from the day after its expected return. Staff get the
-number of overdue objects in the plugin menu, with their list. From the page of
-an object, they can send a late return notice to the borrower, when emails are
-enabled.
+Ett föremål är försenat från dagen efter planerad återlämning. Personalen ser
+antalet försenade föremål i insticksmodulens meny tillsammans med listan. Från
+föremålets sida kan de skicka en påminnelse till låntagaren om e-post är
+aktiverat.
 
-## Emails
+## E-post
 
-Borrowers receive an email:
+Låntagare får e-post
 
-* when they borrow or reserve an object,
-* when staff accept or decline their request,
-* the day before the expected return,
-* the day after it if the object is not given back, then once a week.
+* när de lånar eller reserverar ett föremål,
+* när personalen godkänner eller avslår deras förfrågan,
+* dagen före planerad återlämning,
+* dagen efter om föremålet inte lämnats tillbaka och sedan en gång i veckan.
 
-The texts can be changed from `Emails content`, in the `Configuration` menu.
-Emails must be enabled in Galette, and members need an email address.
+Texterna kan ändras via `Emails content` i menyn `Configuration`. E-post måste
+vara aktiverat i Galette och medlemmarna behöver en e-postadress.
 
-Return reminders and late notices are sent by a command, to run **once a day**
-from Galette directory. For example, with a cron job every day at 8:00:
+Återlämningspåminnelser och förseningsmeddelanden skickas av ett kommando som
+körs **en gång om dagen** från Galettes katalog. Exempel med en cron-uppgift
+varje dag kl. 8.00:
 
 ```
 0 8 * * * cd /var/www/html/galette && php bin/console objectslend:reminders
 ```
 
-> **Note**
+> **Obs**
 > 
-> As emails contain a link to the object, the address of your instance must be
-> set in Galette advanced configuration. Otherwise, the command stops with an
-> error.
+> Eftersom e-postmeddelandena innehåller en länk till föremålet måste instansens
+> adress anges i Galettes avancerade konfiguration. Annars avbryts kommandot med
+> ett fel.
 
-## Statistics and exports
+## Statistik och exporter
 
-`Lend statistics` shows the borrowings over time, the most borrowed objects,
-those nobody borrowed, late returns, and the objects and their value for each
-category.
+Namnposten `Lend statistics` visar lån över tid, de mest utlånade föremålen, dem
+ingen lånat, försenade återlämningar samt föremålen och deras värde per
+kategori.
 
-![The statistics](images/3.0/statistics.png)
+![Statistiken](images/3.0/statistics.png)
 
-* **Borrowings**: the button of the statistics page exports those of the chosen
-  period as CSV.
-* **Objects**: select them in the table, then choose to export them as CSV or to
-  print the list.
+* **Lån**: knappen på statistiksidan exporterar lånen för vald period som CSV.
+* **Föremål**: markera dem i tabellen och välj sedan att exportera dem som CSV
+  eller skriva ut listan.
 
-## Preferences
+## Inställningar
 
-Preferences are in the `Configuration` menu, under `Plugin settings`, then
+Inställningarna finns i menyn `Configuration` under `Plugin settings`, sedan
 `Objects lend`.
 
-![The plugin preferences](images/3.0/preferences.png)
+![Insticksmodulens inställningar](images/3.0/preferences.png)
 
-* **Members can borrow**: when disabled, only staff lend objects and take them
-  back.
-* **Staff accept requests**: members ask for an object, staff accept or decline.
-* **Send emails to borrowers**: see [Emails](#emails).
-* **Terms and conditions**: members must accept them each time they borrow an
-  object. Leave them empty to ask for nothing.
-* **Generate contribution**: when an object with a price is borrowed, the amount
-  is recorded as a contribution of the member, with the type and text you
-  choose. The type must be a donation one, not a membership fee.
-* **Max picture size**: leave 0 to follow Galette preferences.
+* **Medlemmar får låna**: när alternativet är avstängt lånar bara personalen ut
+  föremål och tar emot dem.
+* **Personalen godkänner förfrågningar**: medlemmarna frågar efter ett föremål
+  och personalen godkänner eller avslår.
+* **Skicka e-post till låntagare**: se [E-post](#emails).
+* **Villkor**: medlemmarna måste godkänna dem vid varje lån. Lämna tomt om inget
+  ska godkännas.
+* **Skapa bidrag**: när ett prissatt föremål lånas registreras beloppet som ett
+  bidrag från medlemmen med vald typ och text. Typen måste vara en donation,
+  inte en medlemsavgift.
+* **Maximal bildstorlek**: lämna 0 för att följa Galettes inställningar.
 
-## Permissions
+## Behörigheter
 
-The plugin adds four permissions to the Galette ones:
+Insticksmodulen lägger till fyra behörigheter utöver Galettes:
 
-| Permission                                                    | Given by default to |
-| ------------------------------------------------------------- | ------------------- |
-| Create, edit and print objects                                | staff members       |
-| Lend objects to members, give them back and see their history | staff members       |
-| Manage objects categories and storage locations               | staff members       |
-| Remove objects, categories and storage locations              | administrators      |
+| Behörighet                                                    | Tilldelas som standard |
+| ------------------------------------------------------------- | ---------------------- |
+| Skapa, redigera och skriva ut föremål                         | personal               |
+| Låna ut föremål till medlemmar, ta emot dem och se historiken | personal               |
+| Hantera föremålskategorier och förvaringsplatser              | personal               |
+| Ta bort föremål, kategorier och förvaringsplatser             | administratörer        |
 
-On this page, "staff" means anyone who has the matching permission. Preferences
-are for administrators only.
+På den här sidan betyder ”personal” alla som har motsvarande behörighet.
+Inställningarna är bara för administratörer.
 
-## For developers
+## För utvecklare
 
-Other plugins can react when an object is requested, reserved, borrowed or given
-back. See [the events in the
+Andra insticksmoduler kan reagera när ett föremål efterfrågas, reserveras, lånas
+eller lämnas tillbaka. Se [händelserna i
 README](https://github.com/galette-plugins/plugin-objectslend#events).
 
-## Upgrading to 3.0
+## Uppgradering till 3.0
 
-Objects, borrowings and photos are kept, but some data is converted, and some is
-removed.
+Föremål, lån och bilder behålls, men vissa data konverteras och andra tas bort.
 
-> **Warning**
+> **Varning**
 > 
-> **Back up your database before upgrading**: you cannot go back to the previous
-> version without it.
+> **Säkerhetskopiera databasen före uppgraderingen**. Utan den kan du inte
+> återgå till föregående version.
 
-### Before upgrading
+### Före uppgraderingen
 
-* Upgrade Galette to 1.4.
-* Check that Galette can write in its photos directory: photos that were only in
-  the database are written there during the upgrade. If this fails, they stay in
-  the database and you can run the upgrade again.
+* Uppgradera Galette till 1.4.
+* Kontrollera att Galette kan skriva till bildkatalogen. Bilder som bara fanns i
+  databasen skrivs dit under uppgraderingen. Om det misslyckas stannar de i
+  databasen och du kan köra uppgraderingen igen.
 
-### Statuses are gone
+### Statusarna har tagits bort
 
-Statuses mixed up storage places, kinds of borrowing and repairs. They are
-converted:
+Statusarna blandade förvaringsplatser, lånetyper och reparationer. De
+konverteras:
 
-| Before                                         | After                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Several "in stock" statuses in use             | Storage locations; each object is put where it last was                                 |
-| A single "in stock" status in use              | Nothing: there is no location to choose                                                 |
-| Object out, with a member                      | Still borrowed by this member                                                           |
-| Object out, without a member (repair, lost...) | Object in maintenance                                                                   |
-| Borrow duration of a status                    | Borrow days of the category, if its objects were always borrowed with the same duration |
-| Statuses that were never used                  | Removed                                                                                 |
+| Före                                                 | Efter                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Flera statusar ”i lager” används                     | Förvaringsplatser. Varje föremål placeras där det senast fanns            |
+| En enda status ”i lager” används                     | Ingenting: det finns ingen plats att välja                                |
+| Föremål utlånat till en medlem                       | Fortfarande lånat av denna medlem                                         |
+| Föremål ute utan medlem (reparation, försvunnet ...) | Föremål under underhåll                                                   |
+| Lånetid för en status                                | Lånedagar för kategorin, om dess föremål alltid lånades med samma lånetid |
+| Statusar som aldrig användes                         | Tas bort                                                                  |
 
-### What is removed
+### Det som tas bort
 
-* History lines without a member: they recorded stock moves, not borrowings.
-* Display preferences: lists and pages show the fields that are filled in.
-* The size of thumbnails, which is now fixed.
-* The terms and conditions written in the plugin: members have nothing to accept
-  until you write your own in the preferences.
+* Historikrader utan medlem. De registrerade lagerflyttar, inte lån.
+* Visningsinställningar: listor och sidor visar fälten som är ifyllda.
+* Miniatyrernas storlek, som nu är fast.
+* Villkoren som skrevs i insticksmodulen. Medlemmarna har inget att godkänna
+  förrän du skriver egna i inställningarna.
 
-### Prices per day
+### Priser per dag
 
-A price per day was charged only once, whatever the duration. It is now charged
-**for each day**: check the price of your objects.
+Tidigare debiterades ett dagspris bara en gång oavsett längd. Nu debiteras det
+**för varje dag**. Kontrollera föremålens priser.
 
-### After upgrading
+### Efter uppgraderingen
 
-1. Check the objects in maintenance: make them available again, or inactive.
-2. Check the storage locations and the borrow days of categories.
-3. Write your terms and conditions, if you need some.
-4. Check who has the new [permissions](#permissions).
-5. Emails to borrowers are enabled: check their texts and add the [daily
-   command](#emails), or disable them in the preferences.
+1. Kontrollera föremålen under underhåll. Gör dem tillgängliga igen eller
+   inaktivera dem.
+2. Kontrollera förvaringsplatserna och kategoriernas lånedagar.
+3. Skriv egna villkor om det behövs.
+4. Kontrollera vilka som har de nya [behörigheterna](#permissions).
+5. E-post till låntagare är aktiverad. Kontrollera texterna och lägg till [det
+   dagliga kommandot](#emails), eller inaktivera e-post i inställningarna.
