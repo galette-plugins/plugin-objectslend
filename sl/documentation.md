@@ -3,23 +3,29 @@ title: Dokumentacija
 description: Posojanje in najem predmetov
 ---
 
-This plugin lets members borrow, reserve and give back the objects of the
-association, and staff manage them:
+Ta vtičnik članom omogoča izposojo, rezervacijo in vračanje predmetov v lasti
+društva, osebju pa njihovo upravljanje:
 
-* a catalogue of objects, with photos, which can be filtered by category and
-  availability,
-* a page for each object, with its details, an availability calendar and its
-  history,
-* borrowing for some days, or reserving for later, with an optional price and
-  deposit,
-* requests that staff accept or decline, if you wish to approve borrowings,
-* emails to borrowers, with return reminders and late notices,
-* overdue borrowings, statistics and CSV exports for staff,
-* printable object cards, with a QR code to the object page.
+* katalog predmetov s fotografijami, ki ga je mogoče filtrirati glede na
+  kategorijo in razpoložljivost,
+* stran za vsak predmet s podrobnostmi, koledarjem razpoložljivosti in
+  zgodovino,
+* možnost izposoje za določeno število dni ali rezervacije za pozneje, z
+  možnostjo določitve cene in kavcije,
+* zahtevki, ki jih osebje lahko sprejme ali zavrne (če želite odobravati
+  izposoje),
+* e-poštna sporočila izposojevalcem, vključno z opomniki za vračilo in obvestili
+  o zamudi,
+* pregled zamujenih vračil, statistika in izvoz podatkov v formatu CSV za
+  osebje,
+* kartice predmetov, pripravljene za tiskanje, ki vsebujejo kodo QR za dostop do
+  strani posameznega predmeta.
 
-> **Note** — This page describes ObjectsLend 3.0, for Galette 1.4.
+> **Opomba** — Ta stran opisuje različico ObjectsLend 3.0 za program Galette
+> 1.4.
 > 
-> Coming from an older version? Read [Upgrading to 3.0](#upgrading-to-30) first.
+> Uporabljate starejšo različico? Najprej preberite navodila za [nadgradnjo na
+> različico 3.0](#upgrading-to-30).
 
 ## Namestitev
 
@@ -47,264 +53,282 @@ Galette](https://doc.galette.eu/en/master/plugins/index.html#plugins-managment).
 
 In to je končano; vtičnik ObjectsLend je nameščen :)
 
-## Getting started
+## Začetek uporabe
 
-Once the plugin has been installed, an `Objects lend` group is added to Galette
-menu. Its settings are in the `Configuration` menu, under `Plugin settings`.
+Po namestitvi vtičnika se v meniju programa Galette pojavi skupina »Objects
+lend«. Nastavitve najdete v meniju `Configuration` (Konfiguracija) pod razdelkom
+`Plugin settings` (Nastavitve vtičnikov).
 
-1. Set the [preferences](#preferences): who can borrow, and how.
-2. Create the categories, from `Object categories` in the plugin settings.
-3. Add the objects, from `Objects list`.
+1. Določite [nastavitve](#preferences): kdo si lahko predmete izposodi in na
+   kakšen način.
+2. Ustvarite kategorije v razdelku `Object categories` (Kategorije predmetov)
+   znotraj nastavitev vtičnika.
+3. Dodajte predmete prek seznama `Objects list` (Seznam predmetov).
 
-To discover the plugin, you can also load sample data: as long as there is no
-object, a button at the bottom of the preferences adds categories, storage
-locations and objects, along with borrowings given to existing members.
+Za lažje spoznavanje vtičnika lahko naložite vzorčne podatke: dokler v sistemu
+ni nobenega predmeta, je na dnu strani z nastavitvami na voljo gumb, ki
+samodejno doda kategorije, lokacije hrambe in predmete ter ustvari nekaj izposoj
+za obstoječe člane.
 
-> **Warning**
+> **Opozorilo**
 > 
-> Do not load sample data on an instance you really use: the borrowings would
-> appear in the history of your members.
+> Vzorčnih podatkov ne nalagajte v sistem, ki ga dejansko uporabljate, saj bi se
+> te izposoje prikazale v zgodovini vaših članov.
 
-## Objects
+## Predmeti
 
-### Categories
+### Kategorije
 
-Objects are grouped in categories. A category may have a picture, and a number
-of **borrow days** used to suggest the return date. Without it, two days are
-suggested.
+Predmeti so razvrščeni v kategorije. Vsaka kategorija lahko vključuje sliko in
+podatek o **številu dni izposoje**, ki služi kot osnova za predlagani datum
+vračila. Če ta podatek ni vnesen, sistem privzeto predlaga obdobje dveh dni.
 
-![The form of a category](images/3.0/category_edit.png)
+![Obrazec za kategorijo](images/3.0/category_edit.png)
 
-### Adding an object
+### Dodajanje predmeta
 
-Only the name is mandatory. Fields left empty are not shown in lists and pages.
+Obvezen je le vnos imena. Polja, ki ostanejo prazna, se na seznamih in spletnih
+straneh ne prikažejo.
 
-![The form of an object](images/3.0/object_edit.png)
+![Obrazec za predmet](images/3.0/object_edit.png)
 
-* **Price** is the value of the object. Members do not see it.
-* **Borrow price** is what a borrower pays, either once or, with **Price per
-  rental day**, for each day. The first and last days both count: from the 16th
-  to the 18th, three days are paid.
-* **Deposit** is shown before borrowing, and staff are reminded to give it back
-  on return. It is never recorded as a contribution.
-* **Dimensions** are a free text: write the unit along with them.
-* **Storage location** tells where the object is. Locations are created from
-  `Storage locations`, in the plugin menu; they are only useful if you store
-  objects in several places.
-* **In maintenance**: the object cannot be borrowed for now (repair, cleaning,
-  missing piece...), but it can be reserved for later.
-* **Active**: uncheck it once the object is withdrawn (sold, given,
-  destroyed...). It can no longer be borrowed, and its history is kept.
+* **Cena** predstavlja vrednost predmeta. Člani tega podatka ne vidijo. **Cena
+  izposoje** je znesek, ki ga plača izposojevalec – bodisi enkratno bodisi na
+  podlagi **cene na dan izposoje** za vsak dan posebej. Štejeta se prvi in
+  zadnji dan: za obdobje od 16. do 18. v mesecu se plačajo trije dnevi.
+* **Cena izposoje** je znesek, ki ga plača izposojevalec – bodisi enkratno
+  bodisi, v primeru **cene na dan izposoje**, za vsak dan posebej. Prvi in
+  zadnji dan se oba štejeta: za obdobje od 16. do 18. dne se plačajo trije
+  dnevi.
+* **Varščina** je prikazana pred izposojo, osebje pa je opozorjeno, da jo mora
+  ob vračilu predmeta vrniti. Varščina se nikoli ne beleži kot prispevek.
+* **Dimenzije** se vpisujejo v prosto besedilno polje; zraven navedite tudi
+  mersko enoto.
+* **Lokacija hrambe** označuje, kje se predmet nahaja. Lokacije se urejajo v
+  razdelku `Lokacije hrambe` v meniju vtičnika; uporabne so predvsem takrat, ko
+  predmete hranite na več različnih mestih.
+* **V vzdrževanju**: predmet trenutno ni na voljo za izposojo (zaradi popravila,
+  čiščenja, manjkajočega dela ...), vendar ga je mogoče rezervirati za pozneje.
+* **Aktiven**: če predmet ni več v uporabi (je prodan, podarjen, uničen ...),
+  počistite to polje. Predmeta ni več mogoče izposoditi, njegova zgodovina pa
+  ostane shranjena.
 
-Besides its main photo, an object can have up to 8 other photos, shown on its
-page.
+Poleg glavne fotografije ima lahko predmet še do 8 dodatnih fotografij, ki so
+prikazane na njegovi strani.
 
-Amounts use the currency set in Galette preferences.
+Zneski so izraženi v valuti, določeni v nastavitvah programa Galette.
 
-### Objects list
+### Seznam predmetov
 
-Members see a catalogue of cards, with a button on each one to borrow, reserve
-or give back the object.
+Člani vidijo katalog predmetov, kjer ima vsak vnos gumb za izposojo, rezervacijo
+ali vračilo predmeta.
 
-![The catalogue, as a member sees it](images/3.0/catalogue.png)
+![Katalog, kot ga vidijo člani](images/3.0/catalogue.png)
 
-Staff see a table, with more details. Everyone can switch between both with the
-buttons above the list.
+Osebje vidi preglednico s podrobnejšimi informacijami. S pomočjo gumbov nad
+seznamom lahko uporabniki preklapljajo med obema prikazoma.
 
-![The table, as staff see it](images/3.0/list.png)
+![Preglednica, kot jo vidi osebje](images/3.0/list.png)
 
-### Object page
+### Stran predmeta
 
-Click on the name of an object to open its page: characteristics, photos, and a
-calendar of the days it is taken. Staff also get its history, and its figures
-for the last twelve months.
+Kliknite na ime predmeta, da odprete njegovo stran: tam najdete lastnosti,
+fotografije in koledar zasedenosti. Osebje lahko dostopa tudi do zgodovine
+predmeta in statističnih podatkov za zadnjih dvanajst mesecev.
 
-![The page of an object, as staff see it](images/3.0/object.png)
+![Stran predmeta, kot jo vidi osebje](images/3.0/object.png)
 
-### Object card
+### Kartica predmeta
 
-A PDF card of the object can be printed, from the table or from the object page.
-Its QR code leads to the object page: stick the card on the object, then scan it
-to borrow the object or to give it back.
+Kartico predmeta v formatu PDF lahko natisnete – bodisi iz tabele bodisi s
+strani predmeta. QR-koda na njej vodi neposredno na stran predmeta: kartico
+pritrdite na predmet, nato pa jo skenirajte, ko želite predmet izposoditi ali
+vrniti.
 
-![A printed card, with its QR code](images/3.0/card.png)
+![Natisnjena kartica s QR-kodo](images/3.0/card.png)
 
-## Borrowing
+## Izposoja
 
-### Borrow or reserve
+### Izposoja ali rezervacija
 
-Choose the first day and the day of return, by typing them or on the calendar.
-Days already taken cannot be chosen. The amount to pay is updated as you change
-the dates.
+Izberite datum začetka in datum vračila – vnesite ju ročno ali izberite v
+koledarju. Že zasedenih dni ni mogoče izbrati. Znesek za plačilo se samodejno
+posodablja glede na izbrane datume.
 
-![Borrowing an object](images/3.0/borrow.png)
+![Izposoja predmeta](images/3.0/borrow.png)
 
-* If the first day is today, the object is borrowed right away.
-* If it is later, the object is **reserved**. This is possible even while it is
-  borrowed or in maintenance.
+* Če je datum začetka današnji dan, se predmet izposodi takoj.
+* Če je datum v prihodnosti, je predmet **rezerviran**. Rezervacijo je mogoče
+  opraviti tudi takrat, ko je predmet trenutno izposojen ali v vzdrževanju.
 
-A reservation is picked up from its first day, with the **Borrow now** button;
-this is also when it is paid. A reservation that nobody picks up stops blocking
-the object after its last day.
+Rezervacijo prevzamete na dan začetka s klikom na gumb **Izposodi si zdaj**;
+takrat se izvede tudi plačilo. Če rezervacije nihče ne prevzame, predmet po
+preteku zadnjega rezerviranega dne ni več blokiran.
 
-Staff choose the member they lend the object to, and can change the amount.
+Osebje določi člana, ki mu predmet izposoja, in lahko po potrebi spremeni
+znesek.
 
-### My borrowings
+### Moje izposoje
 
-Members find the objects they hold, their reservations and the objects they gave
-back on a single page, from their dashboard or the plugin menu. They can give an
-object back and cancel a reservation there.
+Člani lahko na enem mestu – prek svoje nadzorne plošče ali menija vtičnika –
+pregledajo predmete, ki jih imajo trenutno v uporabi, svoje rezervacije ter
+predmete, ki so jih že vrnili. Prav tako lahko tam vrnejo predmet ali prekličejo
+rezervacijo.
 
-![The borrowings of a member](images/3.0/borrowings.png)
+![Izposoje člana](images/3.0/borrowings.png)
 
-Staff open the same page for any member with **Borrowed objects**, on the member
-card.
+Osebje lahko do istega pregleda dostopa za katerega koli člana prek razdelka
+**Izposojeni predmeti** na kartici člana.
 
-### Requests
+### Zahtevki
 
-If staff have to accept borrowings, members send a request instead of borrowing.
-The days they ask for are kept until staff answer, from `Requests to accept` in
-the plugin menu:
+Če mora osebje izposoje odobriti, člani namesto neposredne izposoje oddajo
+zahtevek. Izbrani datumi ostanejo rezervirani, dokler osebje zahtevka ne
+obravnava (prek razdelka `Zahtevki za odobritev` v meniju vtičnika):
 
-![The requests waiting for an answer](images/3.0/requests.png)
+![Zahtevki, ki čakajo na obravnavo](images/3.0/requests.png)
 
-* an accepted request becomes a reservation, that the member picks up from its
-  first day,
-* a declined request frees the days. The reason, if there is one, is sent to the
-  member.
+* Sprejeta zahteva postane rezervacija, ki jo član prevzame od prvega dne,
+* zavrnjena zahteva sprosti dneve. Razlog, če obstaja, se pošlje članu.
 
-### Overdue borrowings
+### Zamude izposoje
 
-An object is overdue from the day after its expected return. Staff get the
-number of overdue objects in the plugin menu, with their list. From the page of
-an object, they can send a late return notice to the borrower, when emails are
-enabled.
+Predmet je zapadel dan po predvideni vrnitvi. Osebje dobi število zapadlih
+predmetov v meniju vtičnikov skupaj s svojim seznamom. Na strani predmeta lahko
+izposojevalcu pošljejo obvestilo o zamudi pri vračilu, če so omogočena e-poštna
+sporočila.
 
-## Emails
+## E-poštna sporočila
 
-Borrowers receive an email:
+Izposojevalci prejmejo e-poštno sporočilo:
 
-* when they borrow or reserve an object,
-* when staff accept or decline their request,
-* the day before the expected return,
-* the day after it if the object is not given back, then once a week.
+* ko si izposodijo ali rezervirajo predmet,
+* ko osebje sprejme ali zavrne njihovo zahtevo,
+* dan pred predvideno vračilom,
+* dan po njem, če predmeta ne vrnejo, nato enkrat tedensko.
 
-The texts can be changed from `Emails content`, in the `Configuration` menu.
-Emails must be enabled in Galette, and members need an email address.
+Besedila je mogoče spremeniti v razdelku `Vsebina e-poštnih sporočil` v meniju
+`Konfiguracija`. E-poštna sporočila morajo biti omogočena v Galette, člani pa
+potrebujejo e-poštni naslov.
 
-Return reminders and late notices are sent by a command, to run **once a day**
-from Galette directory. For example, with a cron job every day at 8:00:
+Opomniki za vračilo in zamudna obvestila se pošljejo z ukazom, ki se zažene
+**enkrat na dan** iz imenika Galette. Na primer, če se cron opravilo izvaja vsak
+dan ob 8:00:
 
 ```
 0 8 * * * cd /var/www/html/galette && php bin/console objectslend:reminders
 ```
 
-> **Note**
+> **Opomba**
 > 
-> As emails contain a link to the object, the address of your instance must be
-> set in Galette advanced configuration. Otherwise, the command stops with an
-> error.
+> Ker e-poštna sporočila vsebujejo povezavo do objekta, mora biti naslov vašega
+> primerka nastavljen v napredni konfiguraciji Galette. V nasprotnem primeru se
+> ukaz ustavi z napako.
 
-## Statistics and exports
+## Statistika in izvoz
 
-`Lend statistics` shows the borrowings over time, the most borrowed objects,
-those nobody borrowed, late returns, and the objects and their value for each
-category.
+`Statistika posojanja` prikazuje izposoje skozi čas, najpogosteje izposojene
+objekte, tiste, ki si jih nihče ni izposodil, zamujene vrnitve ter objekte in
+njihovo vrednost za vsako kategorijo.
 
-![The statistics](images/3.0/statistics.png)
+![Statistika](images/3.0/statistics.png)
 
-* **Borrowings**: the button of the statistics page exports those of the chosen
-  period as CSV.
-* **Objects**: select them in the table, then choose to export them as CSV or to
-  print the list.
+* **Izposoje**: gumb na strani s statistiko omogoča izvoz podatkov za izbrano
+  obdobje v formatu CSV.
+* **Predmeti**: izberite jih v tabeli, nato pa izberite izvoz v formatu CSV ali
+  tiskanje seznama.
 
 ## Nastavitve
 
-Preferences are in the `Configuration` menu, under `Plugin settings`, then
-`Objects lend`.
+Nastavitve najdete v meniju `Konfiguracija`, pod `Nastavitve vtičnikov` in nato
+`Izposoja predmetov`.
 
 ![Nastavitve vtičnika](images/3.0/preferences.png)
 
-* **Members can borrow**: when disabled, only staff lend objects and take them
-  back.
-* **Staff accept requests**: members ask for an object, staff accept or decline.
-* **Send emails to borrowers**: see [Emails](#emails).
-* **Terms and conditions**: members must accept them each time they borrow an
-  object. Leave them empty to ask for nothing.
-* **Generate contribution**: when an object with a price is borrowed, the amount
-  is recorded as a contribution of the member, with the type and text you
-  choose. The type must be a donation one, not a membership fee.
-* **Max picture size**: leave 0 to follow Galette preferences.
+* **Člani lahko izposojajo**: če je ta možnost onemogočena, predmete izposojajo
+  in sprejemajo nazaj le zaposleni.
+* **Zaposleni sprejemajo zahtevke**: člani zaprosijo za predmet, zaposleni pa
+  zahtevek sprejmejo ali zavrnejo.
+* **Pošiljanje e-pošte izposojevalcem**: glejte [E-pošta](#emails).
+* **Pogoji in določila**: člani jih morajo sprejeti ob vsaki izposoji predmeta.
+  Pustite polje prazno, če ne želite zahtevati potrditve pogojev.
+* **Ustvarjanje prispevka**: ob izposoji predmeta, ki ima določeno ceno, se
+  znesek zabeleži kot prispevek člana, z izbrano vrsto in besedilom. Vrsta mora
+  biti opredeljena kot donacija, ne kot članarina.
+* **Največja velikost slike**: pustite vrednost 0, če želite uporabiti privzete
+  nastavitve sistema Galette.
 
-## Permissions
+## Dovoljenja
 
-The plugin adds four permissions to the Galette ones:
+Vtičnik dodaja štiri dovoljenja k obstoječim dovoljenjem v sistemu Galette:
 
-| Permission                                                    | Given by default to |
-| ------------------------------------------------------------- | ------------------- |
-| Create, edit and print objects                                | staff members       |
-| Lend objects to members, give them back and see their history | staff members       |
-| Manage objects categories and storage locations               | staff members       |
-| Remove objects, categories and storage locations              | administrators      |
+| Dovoljenje                                                                          | Privzeto dodeljeno |
+| ----------------------------------------------------------------------------------- | ------------------ |
+| Ustvarjanje, urejanje in tiskanje predmetov                                         | zaposleni          |
+| Izposoja predmetov članom, sprejemanje predmetov nazaj in pregled zgodovine izposoj | zaposleni          |
+| Upravljanje kategorij predmetov in lokacij hrambe                                   | zaposleni          |
+| Odstranjevanje predmetov, kategorij in lokacij hrambe                               | administratorji    |
 
-On this page, "staff" means anyone who has the matching permission. Preferences
-are for administrators only.
+Na tej strani izraz »zaposleni« označuje vsakogar, ki ima ustrezno dovoljenje.
+Nastavitve so na voljo le administratorjem.
 
-## For developers
+## Za razvijalce
 
-Other plugins can react when an object is requested, reserved, borrowed or given
-back. See [the events in the
+Drugi vtičniki se lahko odzovejo, ko je predmet zahtevan, rezerviran, izposojen
+ali vrnjen. Glejte [dogodke v datoteki
 README](https://github.com/galette-plugins/plugin-objectslend#events).
 
-## Upgrading to 3.0
+## Nadgradnja na različico 3.0
 
-Objects, borrowings and photos are kept, but some data is converted, and some is
-removed.
+Podatki o predmetih, izposojah in fotografijah se ohranijo, vendar se nekateri
+podatki pretvorijo, drugi pa odstranijo.
 
-> **Warning**
+> **Opozorilo**
 > 
-> **Back up your database before upgrading**: you cannot go back to the previous
-> version without it.
+> **Pred nadgradnjo varnostno kopirajte svojo zbirko podatkov**: brez varnostne
+> kopije se ne boste mogli vrniti na prejšnjo različico.
 
-### Before upgrading
+### Pred nadgradnjo
 
-* Upgrade Galette to 1.4.
-* Check that Galette can write in its photos directory: photos that were only in
-  the database are written there during the upgrade. If this fails, they stay in
-  the database and you can run the upgrade again.
+* Nadgradite sistem Galette na različico 1.4.
+* Preverite, ali ima sistem Galette pravice za pisanje v mapo s fotografijami:
+  fotografije, ki so bile shranjene le v zbirki podatkov, se med nadgradnjo
+  prenesejo v to mapo. Če postopek ne uspe, fotografije ostanejo v zbirki
+  podatkov in nadgradnjo lahko ponovite.
 
-### Statuses are gone
+### Statusi so ukinjeni
 
-Statuses mixed up storage places, kinds of borrowing and repairs. They are
-converted:
+Statusi so združevali različne pojme, kot so lokacije hrambe, vrste izposoje in
+popravila. Pretvorjeni so:
 
-| Before                                         | After                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Several "in stock" statuses in use             | Storage locations; each object is put where it last was                                 |
-| A single "in stock" status in use              | Nothing: there is no location to choose                                                 |
-| Object out, with a member                      | Still borrowed by this member                                                           |
-| Object out, without a member (repair, lost...) | Object in maintenance                                                                   |
-| Borrow duration of a status                    | Borrow days of the category, if its objects were always borrowed with the same duration |
-| Statuses that were never used                  | Removed                                                                                 |
+| Pred                                                    | Po                                                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Uporabljenih je več statusov »na zalogi«                | Lokacije shranjevanja; vsak predmet se postavi tja, kjer je bil nazadnje                               |
+| Uporabljen je en sam status »na zalogi«                 | Nič: ni lokacije, ki bi jo bilo mogoče izbrati                                                         |
+| Predmet je zunaj, pri članu                             | Še vedno si ga je izposodil ta član                                                                    |
+| Predmet je zunaj, brez člana (popravilo, izgubljen ...) | Predmet je v vzdrževanju                                                                               |
+| Trajanje izposoje za določen status                     | Število dni izposoje za kategorijo (če so bili njeni predmeti vedno izposojeni za enako dolgo obdobje) |
+| Statusi, ki niso bili nikoli uporabljeni                | Odstranjeno                                                                                            |
 
-### What is removed
+### Kaj je odstranjeno
 
-* History lines without a member: they recorded stock moves, not borrowings.
-* Display preferences: lists and pages show the fields that are filled in.
-* The size of thumbnails, which is now fixed.
-* The terms and conditions written in the plugin: members have nothing to accept
-  until you write your own in the preferences.
+* Vrstice zgodovine brez člana: beležili so premike delnic, ne izposoj.
+* Nastavitve prikaza: seznami in strani prikazujejo izpolnjena polja.
+* Velikost sličic, ki je zdaj popravljena.
+* Pogoji uporabe, zapisani v vtičniku: člani nimajo ničesar za sprejeti, dokler
+  v nastavitvah ne napišete svojih.
 
-### Prices per day
+### Cene na dan
 
-A price per day was charged only once, whatever the duration. It is now charged
-**for each day**: check the price of your objects.
+Cena na dan se je zaračunavala samo enkrat, ne glede na trajanje. Zdaj se
+zaračunava **za vsak dan**: preverite ceno svojih predmetov.
 
-### After upgrading
+### Po nadgradnji
 
-1. Check the objects in maintenance: make them available again, or inactive.
-2. Check the storage locations and the borrow days of categories.
-3. Write your terms and conditions, if you need some.
-4. Check who has the new [permissions](#permissions).
-5. Emails to borrowers are enabled: check their texts and add the [daily
-   command](#emails), or disable them in the preferences.
+1. Preverite predmete v vzdrževanju: ponovno jih naredite na voljo ali
+   neaktivne.
+2. Preverite lokacije shranjevanja in dneve izposoje kategorij.
+3. Če jih potrebujete, napišite svoje pogoje uporabe.
+4. Preverite, kdo ima nova [dovoljenja](#permissions).
+5. E-poštna sporočila izposojevalcem so omogočena: preverite njihova sporočila
+   SMS in dodajte [dnevni ukaz](#emails) ali jih onemogočite v nastavitvah.
