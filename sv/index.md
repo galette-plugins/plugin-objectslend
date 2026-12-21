@@ -1,95 +1,92 @@
 ---
 title: Galette ObjectsLend
-description: Lend the equipment of your association, without spreadsheet or notebook
+description: Låna ut föreningens utrustning utan kalkylblad eller liggare
 ---
 
-Members choose an object and their dates. The association sees what is out,
-booked or late.
+Medlemmarna väljer ett föremål och datum. Föreningen ser vad som är utlånat,
+bokat eller försenat.
 
-![The catalogue of objects, with their price and whether they are
-available](images/home/catalogue.png)
+![Föremålskatalogen med pris och tillgänglighet](images/home/catalogue.png)
 
-## Borrow now, or book for later
+## Låna nu eller boka senare
 
-* **A calendar for each object** The days already taken are shown, and cannot be
-  chosen.
-* **The amount before confirming** A single price or a price per day, with the
-  deposit if there is one.
-* **Even an object already out** It can be booked for days when it will be free.
+* **En kalender per föremål** Redan bokade dagar visas och kan inte väljas.
+* **Beloppet före bekräftelse** Ett engångspris eller pris per dag, med
+  eventuell deposition.
+* **Även utlånade föremål** De kan bokas för dagar då de är lediga.
 
-![Booking a marquee: the dates chosen on a calendar, the amount and the
-deposit](images/home/reserve.png)
+![Bokning av ett partytält med datum i en kalender, belopp och
+deposition](images/home/reserve.png)
 
-## Members know what they have, and when to give it back
+## Medlemmarna vet vad de lånat och när det ska lämnas tillbaka
 
-Their borrowings and bookings are on a single page, with a button to give back
-or to cancel.
+Deras lån och bokningar visas på en sida med en knapp för återlämning eller
+avbokning.
 
-Galette writes to them when they borrow, the day before the return, then if they
-are late.
+Galette skriver till dem när de lånar, dagen före återlämningen och om de blir
+sena.
 
-![The borrowings of a member, one of them late, and a
-booking](images/home/borrowings.png)
+![En medlems lån, varav ett är försenat, samt en
+bokning](images/home/borrowings.png)
 
-## Staff stay in control
+## Personalen behåller kontrollen
 
-### Late returns
+### Försenade återlämningar
 
-Their number is in the menu, and a reminder can be sent from the page of the
-object.
+Antalet visas i menyn och en påminnelse kan skickas från föremålets sida.
 
-### Requests
+### Förfrågningar
 
-Accept or decline borrowings before they start, if you wish to.
+Godkänn eller avslå lån innan de börjar om du vill.
 
-### QR code
+### QR-kod
 
-A PDF card to stick on the object: scan it to borrow or to give back.
+Ett PDF-kort att fästa på föremålet. Skanna det för att låna eller lämna
+tillbaka.
 
-### CSV exports
+### CSV-exporter
 
-The inventory and the history of borrowings, for the annual report or the
-insurance.
+Inventariet och lånehistoriken för årsberättelsen eller försäkringen.
 
-![Statistics: borrowings over the last twelve
-months](images/home/statistics.png)
+![Statistik över lån de senaste tolv månaderna](images/home/statistics.png)
 
-## The association sets its own rules
+## Föreningen bestämmer sina egna regler
 
-### Price
+### Pris
 
-Free, at once or per day. The amount can create a contribution in Galette.
+Gratis, engångspris eller pris per dag. Beloppet kan skapa ett bidrag i Galette.
 
-### Deposit
+### Deposition
 
-Shown before borrowing, reminded on return, never recorded as income.
+Visas före lånet, påminns om vid återlämning och registreras aldrig som inkomst.
 
-### Terms
+### Villkor
 
-Your own text, that members accept each time they borrow. Without a text,
-nothing is asked.
+Din egen text som medlemmarna godkänner vid varje lån. Utan text krävs inget
+godkännande.
 
-### Duration
+### Lånetid
 
-A usual duration for each category, which suggests the return date.
+En vanlig lånetid per kategori som föreslår ett återlämningsdatum.
 
-### Storage
+### Förvaring
 
-Locations, to know where each object is.
+Platser för att veta var varje föremål finns.
 
-### Emails
+### E-post
 
-All the texts can be changed in Galette.
+Alla texter kan ändras i Galette.
 
-## Ready for your Galette
+## Redo för din Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 1.4.
+ObjectsLend är en insticksmodul med fri och öppen källkod. Version 3.0 kräver
+Galette 1.4.
 
-**[Read the documentation](documentation.html)** [Ask a
-question](https://github.com/galette-plugins/plugin-objectslend/issues)
+**[Läs dokumentationen](documentation.html)** [Ställ en
+fråga](https://github.com/galette-plugins/plugin-objectslend/issues)
 
-### Already using ObjectsLend?
+### Använder du redan ObjectsLend?
 
-Your objects and your borrowings are kept when you upgrade. The former statuses
-become storage locations, borrowing durations and an “in maintenance” state. You
-will only have to review your settings and enter your lending terms.
+Dina föremål och lån bevaras vid uppgradering. Tidigare statusar blir
+förvaringsplatser, lånetider och statusen ”under underhåll”. Du behöver bara se
+över inställningarna och ange lånevillkoren.
