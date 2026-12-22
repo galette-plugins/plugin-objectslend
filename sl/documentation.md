@@ -92,10 +92,7 @@ straneh ne prikažejo.
 
 ![Obrazec za predmet](images/3.0/object_edit.png)
 
-* **Cena** predstavlja vrednost predmeta. Člani tega podatka ne vidijo. **Cena
-  izposoje** je znesek, ki ga plača izposojevalec – bodisi enkratno bodisi na
-  podlagi **cene na dan izposoje** za vsak dan posebej. Štejeta se prvi in
-  zadnji dan: za obdobje od 16. do 18. v mesecu se plačajo trije dnevi.
+* **Cena** predstavlja vrednost predmeta. Člani tega podatka ne vidijo.
 * **Cena izposoje** je znesek, ki ga plača izposojevalec – bodisi enkratno
   bodisi, v primeru **cene na dan izposoje**, za vsak dan posebej. Prvi in
   zadnji dan se oba štejeta: za obdobje od 16. do 18. dne se plačajo trije
