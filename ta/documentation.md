@@ -17,7 +17,7 @@ association, and staff manage them:
 * overdue borrowings, statistics and CSV exports for staff,
 * printable object cards, with a QR code to the object page.
 
-> **Note** — This page describes ObjectsLend 3.0, for Galette 1.4.
+> **Note** — This page describes ObjectsLend 3.0, for Galette 2.0.
 > 
 > Coming from an older version? Read [Upgrading to 3.0](#upgrading-to-30) first.
 
@@ -269,7 +269,7 @@ removed.
 
 ### Before upgrading
 
-* Upgrade Galette to 1.4.
+* Upgrade Galette to 2.0.
 * Check that Galette can write in its photos directory: photos that were only in
   the database are written there during the upgrade. If this fails, they stay in
   the database and you can run the upgrade again.
