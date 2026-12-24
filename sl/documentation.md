@@ -327,5 +327,6 @@ zaračunava **za vsak dan**: preverite ceno svojih predmetov.
 2. Preverite lokacije shranjevanja in dneve izposoje kategorij.
 3. Če jih potrebujete, napišite svoje pogoje uporabe.
 4. Preverite, kdo ima nova [dovoljenja](#permissions).
-5. E-poštna sporočila izposojevalcem so omogočena: preverite njihova sporočila
-   SMS in dodajte [dnevni ukaz](#emails) ali jih onemogočite v nastavitvah.
+5. E-poštna sporočila za izposojevalce so omogočena: preverite njihovo vsebino
+   in dodajte [ukaz za dnevni pregled](#emails) ali pa jih v nastavitvah
+   onemogočite.
