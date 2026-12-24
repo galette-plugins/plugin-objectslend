@@ -21,8 +21,7 @@ društva, osebju pa njihovo upravljanje:
 * kartice predmetov, pripravljene za tiskanje, ki vsebujejo kodo QR za dostop do
   strani posameznega predmeta.
 
-> **Opomba** — Ta stran opisuje različico ObjectsLend 3.0 za program Galette
-> 1.4.
+> **Note** — This page describes ObjectsLend 3.0, for Galette 2.0.
 > 
 > Uporabljate starejšo različico? Najprej preberite navodila za [nadgradnjo na
 > različico 3.0](#upgrading-to-30).
@@ -287,7 +286,7 @@ podatki pretvorijo, drugi pa odstranijo.
 
 ### Pred nadgradnjo
 
-* Nadgradite sistem Galette na različico 1.4.
+* Upgrade Galette to 2.0.
 * Preverite, ali ima sistem Galette pravice za pisanje v mapo s fotografijami:
   fotografije, ki so bile shranjene le v zbirki podatkov, se med nadgradnjo
   prenesejo v to mapo. Če postopek ne uspe, fotografije ostanejo v zbirki
