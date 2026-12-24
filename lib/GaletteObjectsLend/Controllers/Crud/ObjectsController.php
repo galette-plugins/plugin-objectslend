@@ -249,10 +249,11 @@ class ObjectsController extends AbstractPluginController
     {
         $post = $request->getParsedBody();
 
-        if (isset($post['entries_sel'])) {
+        $selected = Objects::filterIds((array)($post['entries_sel'] ?? []));
+        if ($selected !== []) {
             $filters = $this->getFilters();
 
-            $filters->selected = $post['entries_sel'];
+            $filters->selected = $selected;
             $this->session->{$this->getFiltersKey()} = $filters;
 
             if (isset($post['delete'])) {
@@ -921,10 +922,13 @@ class ObjectsController extends AbstractPluginController
         $lendsprefs = new LendPreferences($this->preferences);
         $objects = new Objects($this->zdb, $this->preferences, $this->login, $lendsprefs, $filters);
 
-        if (!is_array($post['id'])) {
-            $ids = (array)$post['id'];
-        } else {
-            $ids = $post['id'];
+        $ids = Objects::filterIds((array)($post['id'] ?? []));
+        if ($ids === []) {
+            $this->flash->addMessage(
+                'error_detected',
+                _T("No object was selected, please check at least one.", "objectslend")
+            );
+            return false;
         }
 
         try {

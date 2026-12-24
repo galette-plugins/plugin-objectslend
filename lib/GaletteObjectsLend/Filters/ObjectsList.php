@@ -21,11 +21,12 @@ use Slim\Views\Twig;
  *
  * @author Johan Cwiklinski <johan@x-tnd.be>
  *
- * @property ?string    $filter_str
- * @property ?int       $category_filter
- * @property ?int       $active_filter
- * @property ?int       $field_filter
- * @property array<int> $selected
+ * @property       ?string      $filter_str
+ * @property       ?int         $category_filter
+ * @property       ?int         $active_filter
+ * @property       ?int         $field_filter
+ * @property-read  array<int>   $selected
+ * @property-write array<mixed> $selected
  */
 class ObjectsList extends Pagination
 {
@@ -120,7 +121,7 @@ class ObjectsList extends Pagination
         switch ($name) {
             case 'selected':
                 if (is_array($value)) {
-                    $this->selected = array_map('intval', $value);
+                    $this->selected = Objects::filterIds($value);
                 } elseif ($value !== null) {
                     $this->warnType($name, 'an array', $value);
                 }
