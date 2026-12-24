@@ -83,7 +83,7 @@ All the texts can be changed in Galette.
 
 ## Ready for your Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 1.4.
+ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 2.0.
 
 **[Read the documentation](documentation.html)** [Ask a
 question](https://github.com/galette-plugins/plugin-objectslend/issues)
