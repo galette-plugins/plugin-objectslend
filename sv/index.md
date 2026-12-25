@@ -79,7 +79,8 @@ Alla texter kan ändras i Galette.
 
 ## Redo för din Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 2.0.
+ObjectsLend är en insticksmodul med fri och öppen källkod. Version 3.0 kräver
+Galette 2.0.
 
 **[Läs dokumentationen](documentation.html)** [Ställ en
 fråga](https://github.com/galette-plugins/plugin-objectslend/issues)
