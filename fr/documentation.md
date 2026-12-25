@@ -19,7 +19,7 @@ de l'association, et au personnel de les gérer :
 * les emprunts en retard, des statistiques et des exports CSV pour le personnel,
 * des fiches d'objets à imprimer, avec un QR code vers la page de l'objet.
 
-> **Note** — This page describes ObjectsLend 3.0, for Galette 2.0.
+> **Note** — Cette page décrit ObjectsLend 3.0, pour Galette 2.0.
 > 
 > Vous venez d'une version plus ancienne ? Lisez d'abord [Passer à la
 > 3.0](#upgrading-to-30).
@@ -284,7 +284,7 @@ sont converties, et d'autres supprimées.
 
 ### Avant la mise à jour
 
-* Upgrade Galette to 2.0.
+* Mettez Galette à jour en 2.0.
 * Vérifiez que Galette peut écrire dans son dossier de photos : celles qui
   n'étaient que dans la base de données y sont écrites pendant la mise à jour.
   En cas d'échec, elles restent dans la base et vous pouvez relancer la mise à
