@@ -81,7 +81,8 @@ Tous les textes se modifient dans Galette.
 
 ## Prêt pour votre Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 2.0.
+ObjectsLend est un plugin libre et open source. La version 3.0 nécessite Galette
+2.0.
 
 **[Lire la documentation](documentation.html)** [Poser une
 question](https://github.com/galette-plugins/plugin-objectslend/issues)
