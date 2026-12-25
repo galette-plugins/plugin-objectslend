@@ -87,7 +87,8 @@ Vsa besedila v sistemu Galette je mogoče spremeniti.
 
 ## Pripravljeno za vašo namestitev sistema Galette
 
-ObjectsLend is a free and open source plugin. Version 3.0 requires Galette 2.0.
+ObjectsLend je brezplačen vtičnik z odprto kodo. Različica 3.0 zahteva sistem
+Galette 2.0.
 
 **[Preberite dokumentacijo](documentation.html)** [Postavite
 vprašanje](https://github.com/galette-plugins/plugin-objectslend/issues)
