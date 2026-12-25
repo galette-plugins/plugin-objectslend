@@ -15,7 +15,7 @@ föremål, och personalen kan hantera dem:
 * försenade lån, statistik och CSV-exporter för personalen,
 * utskrivbara föremålskort med en QR-kod till föremålets sida.
 
-> **Note** — This page describes ObjectsLend 3.0, for Galette 2.0.
+> **Obs** — Sidan beskriver ObjectsLend 3.0 för Galette 2.0.
 > 
 > Uppgraderar du från en äldre version? Läs [Uppgradering till
 > 3.0](#upgrading-to-30) först.
@@ -268,7 +268,7 @@ Föremål, lån och bilder behålls, men vissa data konverteras och andra tas bo
 
 ### Före uppgraderingen
 
-* Upgrade Galette to 2.0.
+* Uppgradera Galette till 2.0.
 * Kontrollera att Galette kan skriva till bildkatalogen. Bilder som bara fanns i
   databasen skrivs dit under uppgraderingen. Om det misslyckas stannar de i
   databasen och du kan köra uppgraderingen igen.
