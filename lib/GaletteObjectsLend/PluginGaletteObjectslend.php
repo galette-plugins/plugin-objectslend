@@ -236,7 +236,7 @@ class PluginGaletteObjectslend extends GalettePlugin implements InstallableInter
             [
                 'label' => _T("My borrowings", "objectslend"),
                 'route' => $this->borrowingsRoute((int)$this->login->id),
-                'icon' => 'package'
+                'image' => 'images/dashboard.svg'
             ]
         ];
     }
