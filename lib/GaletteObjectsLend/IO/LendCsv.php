@@ -102,7 +102,7 @@ class LendCsv extends CsvOut
             ];
         }
 
-        $this->writeExport($rows, $labels, 'lend objects');
+        $this->writeExport($rows, $labels);
     }
 
     /**
@@ -164,7 +164,7 @@ class LendCsv extends CsvOut
         }
         $this->setMembersNames($this->zdb, $rows);
 
-        $this->writeExport($rows, $labels, 'lend borrowings');
+        $this->writeExport($rows, $labels);
     }
 
     /**
