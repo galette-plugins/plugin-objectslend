@@ -217,7 +217,7 @@ class BorrowingsController extends GaletteRoutingTestCase
         $this->logMemberOne();
         $body = (string)$this->app->handle($this->createRequest(route_name: 'dashboard'))->getBody();
         $this->assertStringContainsString('href="' . $url . '"', $body);
-        $this->assertStringContainsString('data-emoji="package"', $body);
+        $this->assertStringContainsString('/res/images/dashboard.svg"', $body);
 
         $body = (string)$this->app->handle($this->createRequest(route_name: 'objectslend_objects'))->getBody();
         $this->assertStringContainsString('My borrowings', $body);
