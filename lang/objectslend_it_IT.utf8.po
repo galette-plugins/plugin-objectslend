@@ -5,13 +5,15 @@
 # Marco Ciampa <ciampix@posteo.net>, 2024, 2025.
 # Ilario Quinson <ilario.quinson@e.email>, 2024.
 # raviolo <raviolo@users.noreply.hosted.weblate.org>, 2026.
+# Johan Cwiklinski <trasher@users.noreply.hosted.weblate.org>, 2027.
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: translations@galette.eu\n"
 "POT-Creation-Date: 2026-12-22 14:11+0100\n"
-"PO-Revision-Date: 2026-12-31 15:18+0000\n"
-"Last-Translator: raviolo <raviolo@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2027-01-01 18:09+0000\n"
+"Last-Translator: Johan Cwiklinski <trasher@users.noreply.hosted.weblate.org>"
+"\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/galette/"
 "objectslend-plugin/it/>\n"
 "Language: it_IT\n"
@@ -997,7 +999,7 @@ msgstr ""
 #: ../templates/default/location_edit.html.twig:20
 #: ../templates/default/objects_edit.html.twig:18
 msgid "Name:"
-msgstr "Cognome:"
+msgstr "Nome:"
 
 #: ../templates/default/locations_list.html.twig:33
 #, php-format
