@@ -140,11 +140,24 @@ class ImagesController extends GaletteRoutingTestCase
         $this->assertSame('image/jpeg', $response->getHeaderLine('Content-Type'));
         $this->assertSame([128, 64], array_slice(getimagesizefromstring((string)$response->getBody()), 0, 2));
 
+        //twice as large for high density screens, and as it is stored
+        foreach (['thumbnail2x' => [256, 128], 'photo' => [800, 400]] as $mode => $expected) {
+            $response = $this->app->handle(
+                $this->createRequest(
+                    route_name: 'objectslend_photo',
+                    route_args: ['type' => 'object', 'mode' => $mode, 'id' => (string)$this->object_id, 'position' => '2']
+                )
+            );
+            $this->assertSame('image/jpeg', $response->getHeaderLine('Content-Type'));
+            $this->assertSame($expected, array_slice(getimagesizefromstring((string)$response->getBody()), 0, 2), $mode);
+        }
+
         //shown on the object page and in the form
         $object_page = (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_object', route_args: ['id' => (string)$this->object_id])
         )->getBody();
         $this->assertStringContainsString('/object/thumbnail/' . $this->object_id . '/2"', $object_page);
+        $this->assertStringContainsString('/object/thumbnail2x/' . $this->object_id . '/2 2x"', $object_page);
         $this->assertStringContainsString('Photo 3 of Tent', $object_page);
         $form = (string)$this->app->handle(
             $this->createRequest(route_name: 'objectslend_object_edit', route_args: ['id' => (string)$this->object_id])

@@ -135,12 +135,6 @@ parameters:
 		-
 			message: '#^Function realpath is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\realpath;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
 			identifier: theCodingMachineSafe.function
-			count: 4
-			path: tests/GaletteObjectsLend/Entity/tests/units/Picture.php
-
-		-
-			message: '#^Function realpath is unsafe to use\. It can return FALSE instead of throwing an exception\. Please add ''use function Safe\\realpath;'' at the beginning of the file to use the variant provided by the ''thecodingmachine/safe'' library\.$#'
-			identifier: theCodingMachineSafe.function
 			count: 1
 			path: tests/GaletteObjectsLend/IO/tests/units/PdfObject.php
 

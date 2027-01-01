@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend\Entity\tests\units;
 
+use Galette\Core\PictureSize;
 use Galette\Tests\GaletteTestCase;
 use GaletteObjectsLend\Entity\CategoryPicture;
 use GaletteObjectsLend\Entity\LendCategory;
@@ -20,8 +21,11 @@ use GaletteObjectsLend\Repository\Objects;
 use function Safe\copy;
 use function Safe\filesize;
 use function Safe\getimagesize;
+use function Safe\glob;
 use function Safe\imagecreatetruecolor;
 use function Safe\imagejpeg;
+use function Safe\mkdir;
+use function Safe\realpath;
 use function Safe\unlink;
 
 /**
@@ -91,7 +95,7 @@ class Picture extends GaletteTestCase
     }
 
     /**
-     * Test thumbnail creation, and removal of files with the object
+     * Test thumbnails are made when they are asked for, and removal of files with the object
      */
     public function testThumbnail(): void
     {
@@ -101,38 +105,60 @@ class Picture extends GaletteTestCase
 
         $store_path = GALETTE_PHOTOS_PATH . 'objectslend/objects/';
         $file = $store_path . $id . '.jpg';
-        $thumb = $store_path . $id . '_th.jpg';
+        $thumb = $store_path . 'thumbs/' . $id . '_128.jpg';
+        $thumb2x = $store_path . 'thumbs/' . $id . '_256.jpg';
         $this->files[] = $file;
         $this->files[] = $thumb;
+        $this->files[] = $thumb2x;
 
         $picture = new ObjectPicture($id);
         $this->assertTrue($picture->hasPicture());
         $this->assertFalse(is_file($thumb));
-        $this->assertSame(128, $picture->getOptimalThumbWidth());
-        $this->assertSame(64, $picture->getOptimalThumbHeight());
-        $this->assertSame(realpath($thumb), realpath($picture->getThumb()));
+        //picture is stored as it was sent, and displayed in a square of 128 pixels
+        $this->assertSame([800, 400], [$picture->getWidth(), $picture->getHeight()]);
+        $this->assertSame(128, $picture->getOptimalWidth());
+        $this->assertSame(64, $picture->getOptimalHeight());
+        $this->assertSame(realpath($file), realpath($picture->getPath()));
+
+        $this->assertSame($thumb, $picture->getPath(PictureSize::Thumb));
         [$width, $height] = getimagesize($thumb);
         $this->assertSame([128, 64], [$width, $height]);
 
-        //a thumbnail of another size, made when its size was a preference, is generated again
-        $former = imagecreatetruecolor(64, 32);
-        imagejpeg($former, $thumb);
-        $picture = new ObjectPicture($id);
-        $this->assertSame(128, $picture->getOptimalThumbWidth());
-        $this->assertSame(64, $picture->getOptimalThumbHeight());
-        $this->expectLogEntry(\Analog\Analog::INFO, 'Picture thumbnail must be generated again.');
-        [$width, $height] = getimagesize($thumb);
-        $this->assertSame([128, 64], [$width, $height]);
-
-        $response = $picture->displayThumb(new \Slim\Psr7\Response());
-        $this->assertSame('image/jpeg', $response->getHeaderLine('Content-Type'));
-        $this->assertSame(\Safe\file_get_contents($thumb), (string)$response->getBody());
+        //twice as large, for high density screens and printed cards
+        $this->assertSame($thumb2x, $picture->getPath(PictureSize::Thumb2x));
+        [$width, $height] = getimagesize($thumb2x);
+        $this->assertSame([256, 128], [$width, $height]);
 
         //files are removed with the object
         $object->delete();
         $this->assertFalse(is_file($file));
         $this->assertFalse(is_file($thumb));
+        $this->assertFalse(is_file($thumb2x));
         $this->assertFalse((new ObjectPicture($id))->hasPicture());
+    }
+
+    /**
+     * Test other photos of an object have thumbnails of their own
+     */
+    public function testGalleryThumbnail(): void
+    {
+        $object = $this->createObject();
+        $id = $object->getId();
+        $this->storePicture(new ObjectPicture($id), $id);
+        $this->storePicture(new ObjectPicture($id, 2), $id);
+
+        $store_path = GALETTE_PHOTOS_PATH . 'objectslend/objects/';
+        $thumb = $store_path . 'thumbs/' . $id . '_128.jpg';
+        $other_thumb = $store_path . 'thumbs/' . $id . '-2_128.jpg';
+        array_push($this->files, $store_path . $id . '.jpg', $store_path . $id . '-2.jpg', $thumb, $other_thumb);
+
+        $this->assertSame($thumb, (new ObjectPicture($id))->getPath(PictureSize::Thumb));
+        $this->assertSame($other_thumb, (new ObjectPicture($id, 2))->getPath(PictureSize::Thumb));
+
+        //removing a photo keeps thumbnails of the others
+        $this->assertTrue((new ObjectPicture($id, 2))->delete());
+        $this->assertFalse(is_file($other_thumb));
+        $this->assertTrue(is_file($thumb));
     }
 
     /**
@@ -169,7 +195,7 @@ class Picture extends GaletteTestCase
     }
 
     /**
-     * Test thumbnail of the default picture
+     * Test the default picture is scaled down by pages, no thumbnail is made from it
      */
     public function testDefaultThumbnail(): void
     {
@@ -179,16 +205,11 @@ class Picture extends GaletteTestCase
         $this->assertFalse($picture->hasPicture());
 
         //default picture is 512x512
-        $this->assertSame(128, $picture->getOptimalThumbWidth());
-        $this->assertSame(128, $picture->getOptimalThumbHeight());
-        $this->assertSame(
-            realpath(GALETTE_PHOTOS_PATH . 'objectslend/objects/1f5bc_th.png'),
-            realpath($picture->getThumb())
-        );
-
-        //default thumbnail is shared, it is kept
-        $object->delete();
-        $this->assertTrue(is_file(GALETTE_PHOTOS_PATH . 'objectslend/objects/1f5bc_th.png'));
+        $this->assertSame(128, $picture->getOptimalWidth());
+        $this->assertSame(128, $picture->getOptimalHeight());
+        $this->assertSame($picture->getPath(), $picture->getPath(PictureSize::Thumb));
+        $this->assertStringEndsWith('/webroot/images/1f5bc.png', $picture->getPath(PictureSize::Thumb));
+        $this->assertSame([], glob(GALETTE_PHOTOS_PATH . 'objectslend/objects/thumbs/1f5bc*'));
     }
 
     /**
@@ -200,7 +221,7 @@ class Picture extends GaletteTestCase
         for ($i = 0; $i < 2; $i++) {
             $id = $this->createObject()->getId();
             $this->storePicture(new ObjectPicture($id), $id);
-            (new ObjectPicture($id))->getThumb();
+            (new ObjectPicture($id))->getPath(PictureSize::Thumb);
             $ids[] = $id;
         }
         $id = $this->createObject()->getId();
@@ -209,9 +230,9 @@ class Picture extends GaletteTestCase
         $store_path = GALETTE_PHOTOS_PATH . 'objectslend/objects/';
         foreach ($ids as $id) {
             $this->files[] = $store_path . $id . '.jpg';
-            $this->files[] = $store_path . $id . '_th.jpg';
+            $this->files[] = $store_path . 'thumbs/' . $id . '_128.jpg';
         }
-        $this->assertTrue(is_file($store_path . $ids[0] . '_th.jpg'));
+        $this->assertTrue(is_file($store_path . 'thumbs/' . $ids[0] . '_128.jpg'));
 
         $objects = new Objects(
             zdb: $this->zdb,
@@ -222,7 +243,7 @@ class Picture extends GaletteTestCase
 
         foreach ($ids as $id) {
             $this->assertFalse(is_file($store_path . $id . '.jpg'));
-            $this->assertFalse(is_file($store_path . $id . '_th.jpg'));
+            $this->assertFalse(is_file($store_path . 'thumbs/' . $id . '_128.jpg'));
         }
     }
 
@@ -239,16 +260,52 @@ class Picture extends GaletteTestCase
 
         $store_path = GALETTE_PHOTOS_PATH . 'objectslend/categories/';
         $file = $store_path . $id . '.jpg';
-        $thumb = $store_path . $id . '_th.jpg';
+        $thumb = $store_path . 'thumbs/' . $id . '_128.jpg';
         $this->files[] = $file;
         $this->files[] = $thumb;
 
-        (new CategoryPicture($id))->getThumb();
+        $this->assertSame($thumb, (new CategoryPicture($id))->getPath(PictureSize::Thumb));
         $this->assertTrue(is_file($thumb));
 
         $category->delete();
         $this->assertFalse(is_file($file));
         $this->assertFalse(is_file($thumb));
         $this->assertFalse((new CategoryPicture($id))->hasPicture());
+    }
+
+    /**
+     * Test thumbnails the plugin used to write next to pictures are removed on upgrade
+     */
+    public function testFormerThumbnailsRemoved(): void
+    {
+        $kept = [];
+        $former = [];
+        foreach (['objects', 'categories'] as $directory) {
+            $store_path = GALETTE_PHOTOS_PATH . 'objectslend/' . $directory . '/';
+            if (!is_dir($store_path)) {
+                mkdir($store_path, 0o755, recursive: true);
+            }
+            $kept[] = $store_path . '99999998.jpg';
+            $kept[] = $store_path . '99999998-2.jpg';
+            $former[] = $store_path . '99999998_th.jpg';
+            $former[] = $store_path . '99999998-2_th.jpg';
+            $former[] = $store_path . '1f5bc_th.png';
+        }
+        foreach ([...$kept, ...$former] as $file) {
+            imagejpeg(imagecreatetruecolor(16, 16), $file);
+            $this->files[] = $file;
+        }
+
+        include_once __DIR__ . '/../../../../../scripts/upgrade-to-1.2.php';
+        $updater = new \GaletteObjectsLend\Updates\UpgradeTo12();
+        $post_update = new \ReflectionMethod($updater, 'postUpdate');
+        $this->assertTrue($post_update->invoke($updater));
+
+        foreach ($former as $file) {
+            $this->assertFalse(is_file($file), $file);
+        }
+        foreach ($kept as $file) {
+            $this->assertTrue(is_file($file), $file);
+        }
     }
 }

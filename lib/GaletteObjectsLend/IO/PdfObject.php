@@ -14,6 +14,7 @@ use Galette\IO\Pdf;
 use Galette\Core\Db;
 use Galette\Core\I18n;
 use Galette\Core\Logo;
+use Galette\Core\PictureSize;
 use Galette\Core\Preferences;
 use Galette\Util\Currency;
 use GaletteObjectsLend\Entity\LendObject;
@@ -112,8 +113,8 @@ class PdfObject extends Pdf
         $pic = $object->getPicture();
         if ($pic->hasPicture()) {
             // Set picture size to max width 30 mm or max height 30 mm
-            $tw = $pic->getOptimalThumbWidth();
-            $th = $pic->getOptimalThumbHeight();
+            $tw = $pic->getOptimalWidth();
+            $th = $pic->getOptimalHeight();
             $ratio = $tw / $th;
             if ($ratio < 1) {
                 if ($tw > 16) {
@@ -131,7 +132,8 @@ class PdfObject extends Pdf
                 $hpic = (int)round($wpic / $ratio);
             }
 
-            $this->image(file: $pic->getThumb(), x: 10, y: 10, w: $wpic, h: $hpic);
+            //printed: twice the size it is displayed at in pages
+            $this->image(file: $pic->getPath(PictureSize::Thumb2x), x: 10, y: 10, w: $wpic, h: $hpic);
         }
         $hqr = $this->drawQrCode($object);
 

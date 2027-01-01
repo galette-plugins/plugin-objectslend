@@ -10,7 +10,12 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend\Updates;
 
+use Analog\Analog;
 use Galette\Updater\AbstractUpdater;
+use Throwable;
+
+use function Safe\glob;
+use function Safe\unlink;
 
 /**
  * Galette Objects Lend 1.2 upgrade script: pictures on disk only
@@ -47,5 +52,42 @@ class UpgradeTo12 extends AbstractUpdater
             'category_id',
             GALETTE_PHOTOS_PATH . 'objectslend/categories/'
         );
+    }
+
+    /**
+     * Post update instructions
+     *
+     * Galette makes thumbnails by itself, in a directory of their own: the ones
+     * that were written next to pictures, as {id}_th.{ext}, are no longer used.
+     */
+    protected function postUpdate(): bool
+    {
+        foreach (['objects', 'categories'] as $directory) {
+            $this->removeFormerThumbnails(GALETTE_PHOTOS_PATH . 'objectslend/' . $directory . '/');
+        }
+        return true;
+    }
+
+    /**
+     * Remove former thumbnails of a directory; one that cannot be removed does not fail the update
+     *
+     * @param string $store_path Directory pictures are stored in, with a trailing slash
+     */
+    private function removeFormerThumbnails(string $store_path): void
+    {
+        try {
+            $thumbnails = glob($store_path . '*_th.*');
+        } catch (Throwable) {
+            //nothing is stored yet
+            return;
+        }
+
+        foreach ($thumbnails as $thumbnail) {
+            try {
+                unlink($thumbnail);
+            } catch (Throwable $e) {
+                Analog::log('Unable to remove former thumbnail ' . $thumbnail . ': ' . $e->getMessage(), Analog::WARNING);
+            }
+        }
     }
 }
