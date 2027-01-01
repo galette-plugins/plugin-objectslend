@@ -5,6 +5,7 @@
 - Fix lists sort from columns headers
 - Display preferences removed: lists, borrow page and object card show the fields that are filled in, buy price to staff only
 - Thumbnails have a fixed size, their width and height preferences are removed
+- Pictures are stored up to the size set in Galette, and their thumbnails are made by Galette: sharper on high density screens and on printed object cards; former thumbnails are removed on upgrade
 - Terms members accept to borrow an object are set in preferences; none are asked when left empty
 - Amounts displayed with the currency set in Galette rather than in euros, and checked against its decimals
 - Units of dimensions are written along with them

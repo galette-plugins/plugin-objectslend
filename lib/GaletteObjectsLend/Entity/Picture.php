@@ -10,17 +10,6 @@ declare(strict_types=1);
 
 namespace GaletteObjectsLend\Entity;
 
-use Analog\Analog;
-use Slim\Psr7\Response;
-use Slim\Psr7\Stream;
-
-use function Safe\file_get_contents;
-use function Safe\fopen;
-use function Safe\fwrite;
-use function Safe\getimagesize;
-use function Safe\rewind;
-use function Safe\unlink;
-
 /**
  * Picture handling
  *
@@ -29,15 +18,8 @@ use function Safe\unlink;
  */
 class Picture extends \Galette\Core\Picture
 {
-    protected int $max_width = 800;
-    protected int $max_height = 800;
-
-    /** Largest side of a thumbnail, in pixels; pages scale it down as they need */
-    public const int THUMB_SIZE = 128;
-
-    private string $thumb_path;
-    private int $thumb_optimal_height;
-    private int $thumb_optimal_width;
+    //pages display pictures in a square of 128 pixels, and scale them down as they need
+    protected int $thumb_size = 128;
     private ?int $plugin_maxlength = null;
 
     /**
@@ -74,141 +56,5 @@ class Picture extends \Galette\Core\Picture
         $this->mime = 'image/png';
         $this->has_picture = false;
         $this->setDefaultPath(__DIR__ . '/../../../webroot/images/1f5bc.png');
-    }
-
-    /**
-     * Display a thumbnail image, create it if necessary
-     *
-     * @param Response $response Response
-     */
-    public function displayThumb(Response $response): Response
-    {
-        $this->setThumbSizes();
-        $response = $response->withHeader('Content-Type', $this->mime)
-            ->withHeader('Content-Transfer-Encoding', 'binary')
-            ->withHeader('Expires', '0')
-            ->withHeader('Cache-Control', 'must-revalidate')
-            ->withHeader('Pragma', 'public');
-
-        $stream = fopen('php://memory', 'r+');
-        fwrite($stream, file_get_contents($this->thumb_path));
-        rewind($stream);
-
-        return $response->withBody(new Stream($stream));
-    }
-
-    /**
-     * Deletes a picture file, and its thumbnail
-     *
-     * @return bool true if image was successfully deleted, false otherwise
-     */
-    public function delete(): bool
-    {
-        //default picture thumbnail is shared
-        if ($this->has_picture) {
-            $thumb = $this->getThumbPath();
-            if (is_file($thumb)) {
-                unlink($thumb);
-            }
-        }
-
-        return parent::delete();
-    }
-
-    /**
-     * Get thumbnail file path
-     */
-    private function getThumbPath(): string
-    {
-        $infos = pathinfo($this->getPath());
-        return $this->store_path . $infos['filename'] . '_th.' . ($infos['extension'] ?? '');
-    }
-
-    /**
-     * Set picture thumbnail sizes, (re)create thumbnail if needed
-     *
-     * A thumbnail of another size, made when its size was a preference, is made again.
-     */
-    private function setThumbSizes(): void
-    {
-        $source = $this->getPath();
-        $thumb = $this->getThumbPath();
-        $max_width = self::THUMB_SIZE;
-        $max_height = self::THUMB_SIZE;
-
-        //same computation as resizeImage()
-        $ratio = $this->getWidth() / $this->getHeight();
-        if ($this->getWidth() > $this->getHeight()) {
-            $expected = [$max_width, (int)round($max_width / $ratio)];
-        } else {
-            $expected = [(int)round($max_height * $ratio), $max_height];
-        }
-
-        if (is_file($thumb)) {
-            [$width, $height] = getimagesize($thumb);
-            if ([$width, $height] !== $expected) {
-                Analog::log('Picture thumbnail must be generated again.', Analog::INFO);
-                unlink($thumb);
-            }
-        }
-
-        if (
-            !is_file($thumb)
-            && (
-                !$this->ensureStorePath()
-                || !$this->resizeImage(
-                    source: $source,
-                    ext: strtolower(pathinfo($source, PATHINFO_EXTENSION)),
-                    dest: $thumb,
-                    max_width: $max_width,
-                    max_height: $max_height
-                )
-            )
-        ) {
-            Analog::log('Unable to create thumbnail for ' . $source . ', using picture itself.', Analog::WARNING);
-            $thumb = $source;
-        }
-
-        [$width, $height] = getimagesize($thumb);
-        $this->thumb_path = $thumb;
-        $this->thumb_optimal_width = $width;
-        $this->thumb_optimal_height = $height;
-    }
-
-    /**
-     * Get thumbnail path, created if needed; picture itself if it cannot be created
-     */
-    public function getThumb(): string
-    {
-        if (!isset($this->thumb_path)) {
-            $this->setThumbSizes();
-        }
-        return $this->thumb_path;
-    }
-
-    /**
-     * Returns current thumbnail optimal height
-     *
-     * @return int optimal height
-     */
-    public function getOptimalThumbHeight(): int
-    {
-        if (!isset($this->thumb_optimal_height)) {
-            $this->setThumbSizes();
-        }
-        return $this->thumb_optimal_height;
-    }
-
-    /**
-     * Returns current thumbnail optimal width
-     *
-     * @return int optimal width
-     */
-    public function getOptimalThumbWidth(): int
-    {
-        if (!isset($this->thumb_optimal_width)) {
-            $this->setThumbSizes();
-        }
-        return $this->thumb_optimal_width;
     }
 }

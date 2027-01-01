@@ -12,6 +12,7 @@ namespace GaletteObjectsLend\Controllers;
 
 use Galette\Controllers\Attributes\Route;
 use Galette\Controllers\ImagesController as GImagesController;
+use Galette\Core\PictureSize;
 use GaletteObjectsLend\Entity\CategoryPicture;
 use GaletteObjectsLend\Entity\ObjectPicture;
 use Slim\Psr7\Request;
@@ -31,12 +32,12 @@ class ImagesController extends GImagesController
      * @param Request  $request  PSR Request
      * @param Response $response PSR Response
      * @param string   $type     Requested type (category or object)
-     * @param string   $mode     Either thumbnail or photo
+     * @param string   $mode     Either thumbnail, thumbnail2x for high density screens, or photo
      * @param ?int     $id       Object id
      */
     #[Route(
         name: 'objectslend_photo',
-        pattern: '/{type:category|object}/{mode:photo|thumbnail}[/{id:\d+}[/{position:\d+}]]',
+        pattern: '/{type:category|object}/{mode:photo|thumbnail|thumbnail2x}[/{id:\d+}[/{position:\d+}]]',
         requiresAuth: false
     )]
     public function lendPicture(
@@ -51,10 +52,14 @@ class ImagesController extends GImagesController
             ? new CategoryPicture($id)
             : new ObjectPicture($id, $position);
 
-        if ($mode == 'thumbnail') {
-            return $picture->displayThumb($response);
-        } else {
-            return $picture->display($response);
-        }
+        return $this->sendResponse(
+            $response,
+            $picture,
+            match ($mode) {
+                'thumbnail' => PictureSize::Thumb,
+                'thumbnail2x' => PictureSize::Thumb2x,
+                default => PictureSize::Full,
+            }
+        );
     }
 }

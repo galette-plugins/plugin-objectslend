@@ -65,8 +65,8 @@
     {% if id and position %}
         {% set args = args|merge({"position": position}) %}
     {% endif %}
-    {% set width = picture.getOptimalThumbWidth() %}
-    {% set height = picture.getOptimalThumbHeight() %}
+    {% set width = picture.getOptimalWidth() %}
+    {% set height = picture.getOptimalHeight() %}
     {% if size %}
         {# largest side brought to size #}
         {% set ratio = size / max(width, height) %}
@@ -75,6 +75,7 @@
     {% endif %}
     <a href="{{ url_for("objectslend_photo", args|merge({"mode": "photo"})) }}" class="fullimage{% if extra_class %} {{ extra_class }}{% endif %}" title="{{ _T("Click to view fullsize image", "objectslend") }}">
         <img src="{{ url_for("objectslend_photo", args|merge({"mode": "thumbnail"})) }}"
+            srcset="{{ url_for("objectslend_photo", args|merge({"mode": "thumbnail2x"})) }} 2x"
             class="picture"
             width="{{ width }}"
             height="{{ height }}"

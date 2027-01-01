@@ -4,27 +4,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-/* Thumbnails link to their full size picture; show it in a modal instead of
- * leaving the page.
- */
-var _lendFullImage = function() {
-    $(document).on('click', 'a.fullimage', function(e) {
-        e.preventDefault();
-
-        var $modal = $('<div class="ui modal fullimage"><i class="close icon" aria-hidden="true"></i><div class="center aligned image content"><img class="ui fluid image"/></div></div>');
-        $modal.find('img')
-            .attr('src', $(this).attr('href'))
-            .attr('alt', $(this).find('img').attr('alt') || '');
-
-        $('body').append($modal);
-        $modal.css('width', 'auto').modal({
-            onHidden: function() {
-                $(this).modal('hide dimmer').remove();
-            }
-        }).modal('show');
-    });
-};
-
 /* Borrow form: staff borrowing on behalf of someone must choose the member first.
  */
 var _lendTakeForm = function() {
@@ -264,7 +243,6 @@ var _lendPreferences = function() {
 };
 
 $(function() {
-    _lendFullImage();
     _lendTakeForm();
     _lendPreferences();
 });
