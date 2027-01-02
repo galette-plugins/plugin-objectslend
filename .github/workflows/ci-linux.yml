@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - develop
+      - '*.x'
     tags:
       - '*'
   pull_request:
@@ -25,7 +26,7 @@ jobs:
       - id: gen
         uses: galette/.github/actions/matrix-generator@main
         with:
-          all-jobs: ${{ github.event_name != 'pull_request' && github.repository == 'galette-plugins/plugin-objectslend' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags')) }}
+          all-jobs: ${{ github.event_name != 'pull_request' && github.repository == 'galette-plugins/plugin-objectslend' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags') || (startsWith(github.ref, 'refs/heads/') && endsWith(github.ref, '.x'))) }}
 
   setup-lint-matrix:
     runs-on: ubuntu-latest
@@ -37,7 +38,7 @@ jobs:
         uses: galette/.github/actions/matrix-generator@main
         with:
           target: lint
-          all-jobs: ${{ github.event_name != 'pull_request' && github.repository == 'galette-plugins/plugin-objectslend' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags')) }}
+          all-jobs: ${{ github.event_name != 'pull_request' && github.repository == 'galette-plugins/plugin-objectslend' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags') || (startsWith(github.ref, 'refs/heads/') && endsWith(github.ref, '.x'))) }}
 
   lint:
     runs-on: ubuntu-latest
@@ -62,7 +63,7 @@ jobs:
           repository: galette/galette
           path: galette-core
           fetch-depth: 1
-          ref: develop
+          ref: master
 
       - name: Checkout plugin
         uses: actions/checkout@v7
@@ -151,7 +152,7 @@ jobs:
           --health-timeout=5s
           --health-retries=10
 
-    name: PHP ${{ matrix.php-version }} ${{ matrix.db-image }} ${{ (matrix.always == false && (github.event_name == 'pull_request' || github.repository != 'galette-plugins/plugin-objectslend' || !(github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags')))) && ' (skipped)' || matrix.coverage == 'xdebug' && ' (with coverage)' || ''}}
+    name: PHP ${{ matrix.php-version }} ${{ matrix.db-image }} ${{ (matrix.always == false && (github.event_name == 'pull_request' || github.repository != 'galette-plugins/plugin-objectslend' || !(github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags') || (startsWith(github.ref, 'refs/heads/') && endsWith(github.ref, '.x'))))) && ' (skipped)' || matrix.coverage == 'xdebug' && ' (with coverage)' || ''}}
 
     steps:
       - name: PHP
@@ -175,6 +176,7 @@ jobs:
         uses: galette/.github/actions/build-galette@main
         with:
           php-version: ${{ matrix.php-version }}
+          galette-ref: master
 
       - name: Checkout plugin
         uses: actions/checkout@v7
@@ -261,6 +263,7 @@ jobs:
         uses: galette/.github/actions/build-galette@main
         with:
           php-version: '8.4'
+          galette-ref: master
 
       - name: Checkout plugin
         uses: actions/checkout@v7
@@ -276,7 +279,8 @@ jobs:
       - name: Find previous release
         run: |
           cd galette-core/galette/plugins/plugin-objectslend
-          echo "PREVIOUS_RELEASE=$(git tag --list '[0-9]*' --sort=-v:refname --no-contains HEAD | head -n1)" >> $GITHUB_ENV
+          # 2.3.0 is the last release that changed the database
+          echo "PREVIOUS_RELEASE=$(git tag --list '[0-9]*' --sort=-v:refname --no-contains 2.3.0 | head -n1)" >> $GITHUB_ENV
 
       - name: Install previous release for PostgreSQL
         env:
