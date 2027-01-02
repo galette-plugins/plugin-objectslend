@@ -13,10 +13,10 @@ $this->register(
     name: 'Galette Objects Lend',               //Name
     desc: 'Manage rent/lend of object',         //Short description
     author: 'Mélissa Djebel, Johan Cwiklinski', //Author
-    version: '2.3.0',                           //Version
+    version: '2.3.1',                           //Version
     compver: '1.3.0',                           //Galette version compatibility
     route: 'objectslend',                       //routing name and translation domain
-    date: '2026-10-03',                         //Date
+    date: '2027-01-02',                         //Date
     acls: [
         'objectslend_preferences'       => 'admin',
         'store_objectlend_preferences'  => 'admin',
