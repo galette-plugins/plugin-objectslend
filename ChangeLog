@@ -34,6 +34,10 @@
 - Check objects selection before removal
 - Drawing on the dashboard, instead of an emoji
 
+* 2027-01-02 - 2.3.1
+- Fix lists sort from columns headers
+- Check objects selection before removal
+
 * 2026-10-03 - 2.3.0
 - Galette 1.3 compatible
 
